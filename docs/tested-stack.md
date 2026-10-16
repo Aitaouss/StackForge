@@ -4,6 +4,13 @@ Versions below are what **StackForge CI** uses when smoke-generating apps. Gener
 
 Update this file whenever template dependencies or CI Node/pnpm versions change.
 
+## create-stackforge-app 1.5.3
+
+**Next.js 16 + React 19 (generated web apps)**
+
+- Web template: **Next.js ^16.4**, **React ^19.3**, **`next dev --turbo`**, **eslint-config-next ^16**, ESLint **9**.
+- Patch bump only for CLI; includes all **1.5.2** generator behavior (`g resource` numeric fields, etc.).
+
 ## create-stackforge-app 1.5.2
 
 **Resource generator — numeric field types**
@@ -83,8 +90,8 @@ Generated apps include: Phase 1A auth/correctness fixes, Prisma migrations, Zod 
 | -------------------------------- | ---------------------------------------------- |
 | Node.js (CI)                     | 22.x                                           |
 | pnpm (CI)                        | 9.x (via `packageManager` in generated root)   |
-| Next.js                          | 14.2.3 (`templates/web/package.json.ejs`)      |
-| React                            | 18.3.x                                         |
+| Next.js                          | ^16.4 (`templates/web/package.json.ejs`)       |
+| React                            | ^19.3                                          |
 | NestJS                           | 10.3.x                                         |
 | Prisma                           | 5.12.x (resolved to 5.22.x in smoke lockfiles) |
 | PostgreSQL (CI service / Docker) | 16                                             |
