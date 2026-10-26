@@ -1,285 +1,272 @@
 <div align="center">
 
-# 🚀 StackForge
+# StackForge
 
-### Scaffold production-ready full-stack apps in seconds
+### Ship full-stack apps in seconds, not weekends.
 
-[![npm version](https://img.shields.io/npm/v/create-stackforge-app?color=brightgreen)](https://www.npmjs.com/package/create-stackforge-app)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.4+-blue)](https://www.typescriptlang.org/)
+An opinionated CLI for generating typed, production-ready pnpm monorepos with Next.js, NestJS, Prisma, shared Zod contracts, authentication, Docker, testing, and CI already connected.
 
-[Quick Start](#-quick-start) • [Features](#-features) • [Documentation](#-usage) • [Project Structure](#-generated-project-structure)
+[![npm version](https://img.shields.io/npm/v/create-stackforge-app?style=flat-square&color=10b981)](https://www.npmjs.com/package/create-stackforge-app)
+[![npm downloads](https://img.shields.io/npm/dm/create-stackforge-app?style=flat-square&color=06b6d4)](https://www.npmjs.com/package/create-stackforge-app)
+[![CI](https://img.shields.io/github/actions/workflow/status/Aitaouss/StackForge/ci.yml?branch=main&style=flat-square&label=build)](https://github.com/Aitaouss/StackForge/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.4%2B-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License](https://img.shields.io/badge/license-MIT-f3f4f6?style=flat-square)](#license)
 
-<br>
+[Website](https://stack-forge.aitaouss.me/) · [Quick start](#quick-start) · [Features](#feature-highlights) · [Documentation](https://stack-forge.aitaouss.me/docs) · [npm](https://www.npmjs.com/package/create-stackforge-app)
 
-[![StackForge Demo](https://img.shields.io/badge/🎬_View_Demo-Click_Here-orange?style=for-the-badge)](https://github.com/Aitaouss/StackForge)
+<br />
 
-_Click above to explore a generated project_
+[![StackForge project preview](https://i.ibb.co/q3R13z9y/image.png)](https://stack-forge.aitaouss.me/)
 
----
+<sub>Click the preview to explore StackForge.</sub>
 
 </div>
 
-## 📖 Overview
+## Overview
 
-**StackForge** is a production-ready CLI scaffolding tool that generates a modern full-stack application with industry-standard technologies. Get a complete development environment with authentication, database integration, Docker support, and beautiful UI components — all configured and ready to run.
+StackForge removes the repetitive work between an idea and a dependable full-stack foundation. A single command creates a structured monorepo with a web app, API, database layer, shared validation contracts, secure authentication, development tooling, and optional container orchestration.
 
-Whether you're building a SaaS platform, internal tool, or MVP, StackForge eliminates hours of boilerplate setup so you can focus on building features.
+Use it for SaaS products, dashboards, internal tools, APIs, and prototypes that should begin with production-minded defaults—not disposable boilerplate.
 
----
+## Feature highlights
 
-## ✨ Features
+| | Capability | What you get |
+| :--: | --- | --- |
+| ⚡ | **Fast scaffolding** | Interactive prompts or fully non-interactive project creation. |
+| 🧱 | **Monorepo architecture** | `apps/web`, `apps/api`, and reusable packages managed with pnpm workspaces. |
+| 🔐 | **Authentication included** | Registration, login, JWT guards, profile management, and password updates. |
+| 🔄 | **End-to-end contracts** | Shared Zod schemas and TypeScript types across the web and API layers. |
+| 🗃️ | **Database choice** | Prisma with PostgreSQL for production or SQLite for a lightweight local setup. |
+| 🧩 | **Project presets** | Start with `minimal`, `api`, or the full `dashboard` experience. |
+| 🛠️ | **Resource generation** | Add Prisma models, NestJS CRUD modules, and shared contracts from one command. |
+| 🩺 | **Built-in diagnostics** | Inspect project metadata and validate Node, pnpm, environment, paths, and Docker health. |
+| 🐳 | **Container-ready** | Optional Dockerfiles and Compose services for the app stack and Prisma Studio. |
+| ✅ | **Quality foundations** | Type checking, linting, Jest tests, API e2e tests, and generated GitHub Actions CI. |
 
-<table>
-<tr>
-<td width="50%">
+## Technology
 
-### Frontend
+| Layer | Technology |
+| --- | --- |
+| **Web** | Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui |
+| **Data fetching** | TanStack Query, Axios |
+| **API** | NestJS 10, Swagger, class-validator, Helmet, Pino |
+| **Contracts** | Zod schemas and shared TypeScript types |
+| **Authentication** | Passport, JWT, bcryptjs |
+| **Database** | Prisma ORM with PostgreSQL or SQLite |
+| **Workspace** | pnpm workspaces with shared UI, ESLint, and TypeScript packages |
+| **Testing** | Jest, Supertest, generated unit and e2e foundations |
+| **DevOps** | Docker, Docker Compose, GitHub Actions |
 
-- ⚡ **Next.js 16** with App Router & TypeScript
-- 🎨 **Tailwind CSS** for styling
-- 🧩 **shadcn/ui** component library
-- 🔄 **Axios** for API communication
-- 📱 Responsive design out of the box
+## Quick start
 
-</td>
-<td width="50%">
+### Interactive
 
-### Backend
-
-- 🛡️ **NestJS** REST API with TypeScript
-- 🔐 **JWT authentication** (register/login/protected routes)
-- 🗄️ **Prisma** ORM with migrations
-- 🐘 **PostgreSQL** or 🪶 **SQLite** support
-- ✅ Production-ready architecture
-
-</td>
-</tr>
-<tr>
-<td colspan="2">
-
-### DevOps & Tooling
-
-- 🐳 **Docker** & docker-compose configuration
-- 🔍 **Prisma Studio** visual database browser (Docker + PostgreSQL)
-- 📦 **pnpm** workspaces for monorepo management
-- 🔄 Hot reload for frontend and backend
-- 🚀 One command to start everything
-
-</td>
-</tr>
-</table>
-
----
-
-## 🛠️ Technology Stack
-
-| Layer               | Technologies                                           |
-| ------------------- | ------------------------------------------------------ |
-| **Frontend**        | Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui |
-| **Backend**         | NestJS, Node.js, TypeScript, JWT                       |
-| **Database**        | Prisma ORM, PostgreSQL / SQLite                        |
-| **API Client**      | Axios                                                  |
-| **DevOps**          | Docker, docker-compose                                 |
-| **Package Manager** | pnpm (workspaces)                                      |
-
----
-
-## 🚀 Quick Start
-
-### Create a New Project
+Run the CLI and choose your project settings:
 
 ```bash
 npx create-stackforge-app@latest
 ```
 
-You'll be prompted for:
+StackForge prompts for the project name, description, database, Docker support, and dependency installation.
 
-- Project name
-- Project description
-- Database choice (PostgreSQL or SQLite)
-- Docker support
-- Automatic dependency installation
+### Non-interactive
 
-### Requirements for Generated Projects
-
-The generated projects use [pnpm](https://pnpm.io/) workspaces. Node.js includes [corepack](https://nodejs.org/api/corepack.html), which installs pnpm automatically. If you see a "pnpm: command not found" error, run:
+Create a dashboard project with the defaults—PostgreSQL, Docker, and automatic install:
 
 ```bash
-corepack enable
-corepack prepare pnpm@9 --activate
-```
-
-Then `pnpm install`, `pnpm dev`, etc. will work.
-
----
-
-## 📘 Usage
-
-### Interactive Mode (Default)
-
-```bash
-npx create-stackforge-app@latest
-```
-
-Answer the prompts to customize your project setup.
-
-### Non-Interactive Mode
-
-Skip prompts entirely with `-y/--yes`, or pass individual flags to skip only those prompts:
-
-```bash
-# Use all defaults: PostgreSQL + Docker + auto-install
 npx create-stackforge-app@latest my-app -y
-
-# Custom configuration without prompts
-npx create-stackforge-app@latest my-app -y --database sqlite --no-docker --no-install
 ```
 
-### CLI Flags
+Create a lightweight local project instead:
 
-| Flag                         | Description                                |
-| ---------------------------- | ------------------------------------------ |
-| `-d, --database <type>`      | Database: `postgresql` or `sqlite`         |
-| `--docker` / `--no-docker`   | Generate or skip Docker support            |
-| `--install` / `--no-install` | Install dependencies automatically or skip |
-| `-y, --yes`                  | Skip all prompts and use defaults          |
-| `-c, --cwd <path>`           | Working directory                          |
-
----
-
-## 🏗️ Generated Project Structure
-
+```bash
+npx create-stackforge-app@latest my-app -y \
+  --preset minimal \
+  --database sqlite \
+  --no-docker
 ```
+
+### CLI options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `[project-name]` | Directory and package name for the generated project | `my-fullstack-app` |
+| `-p, --preset <preset>` | `minimal`, `api`, or `dashboard` | `dashboard` |
+| `-d, --database <type>` | `postgresql` or `sqlite` | `postgresql` |
+| `--docker` / `--no-docker` | Include or omit Docker support | enabled |
+| `--install` / `--no-install` | Install or skip dependencies | enabled |
+| `-y, --yes` | Skip prompts and accept defaults | disabled |
+| `-c, --cwd <path>` | Create the project in a different working directory | current directory |
+
+## Using a generated project
+
+Move into the project and start its development environment:
+
+```bash
+cd my-app
+pnpm run db:setup
+pnpm dev
+```
+
+The dashboard preset exposes these local services:
+
+| Service | URL |
+| --- | --- |
+| Web application | `http://localhost:3002` |
+| REST API | `http://localhost:3001` |
+| Swagger API docs | `http://localhost:3001/docs` |
+| Prisma Studio | `http://localhost:5555` with PostgreSQL + Docker |
+
+When Docker is enabled, the entire stack can be started with:
+
+```bash
+docker compose up --build -d
+```
+
+> [!TIP]
+> Generated projects use pnpm through Corepack. If `pnpm` is unavailable, run `corepack enable` before installing dependencies.
+
+## Featured functionality
+
+### Generate a CRUD resource
+
+Add a complete backend resource to an existing StackForge project. Preview every file change first, then generate it:
+
+```bash
+pnpm exec stackforge g resource product \
+  --field name:string:required \
+  --field price:decimal:required \
+  --dry-run
+
+pnpm exec stackforge g resource product \
+  --field name:string:required \
+  --field price:decimal:required
+```
+
+The generator safely coordinates changes across Prisma, NestJS, shared contracts, and `stackforge.json` while detecting naming and file collisions.
+
+### Diagnose project health
+
+```bash
+pnpm run doctor
+pnpm run info
+```
+
+`doctor` checks the runtime, package manager, manifest, app paths, environment variables, JWT configuration, and Docker availability. `info` prints the scaffold version, preset, database, features, and core dependency versions for easier support.
+
+### Choose the right preset
+
+| Preset | Best for | Includes |
+| --- | --- | --- |
+| `minimal` | Lean products and custom interfaces | Web, API, auth, contracts, and core UI |
+| `api` | Headless services and external clients | API, auth, Prisma, contracts; no web app |
+| `dashboard` | SaaS apps and internal tools | Full stack plus user administration, profile, and settings pages |
+
+## Generated project structure
+
+```text
 my-app/
-├── backend/              # NestJS application
-│   ├── src/
-│   │   ├── auth/        # JWT authentication module
-│   │   ├── users/       # Users module with protected routes
-│   │   └── prisma/      # Prisma client service
-│   ├── prisma/
-│   │   └── schema.prisma
-│   └── package.json
-├── frontend/             # Next.js application
-│   ├── app/
-│   │   ├── login/       # Login page
-│   │   ├── register/    # Registration page
-│   │   └── users/       # Protected users page
-│   ├── components/
-│   │   └── ui/          # shadcn/ui components
-│   └── package.json
-├── docker-compose.yml    # Docker orchestration
-├── README.md
-└── .env.example
+├── apps/
+│   ├── api/                    # NestJS API, Prisma, auth, health, tests
+│   └── web/                    # Next.js App Router application
+├── packages/
+│   ├── contracts/              # Shared Zod schemas and API types
+│   ├── eslint-config/          # Shared linting configuration
+│   ├── typescript-config/      # Shared TypeScript configuration
+│   └── ui/                     # Shared UI package
+├── .github/workflows/ci.yml    # Generated CI pipeline
+├── .stackforge/                # StackForge project metadata
+├── docker-compose.yml          # Optional local stack orchestration
+├── pnpm-workspace.yaml
+├── stackforge.json             # Project manifest and feature source of truth
+└── package.json                # Root workspace scripts
 ```
 
----
+## Local development
 
-## 🎯 Featured Functionality
-
-### 🔐 Complete Authentication Flow
-
-- User registration with email and password
-- Secure login with JWT tokens
-- Protected API routes with guards
-- Token-based authentication in frontend
-
-### 🗄️ Database Management
-
-- Prisma schema pre-configured with User model
-- Database migrations ready to run
-- Prisma Studio integration for visual browsing (Docker + PostgreSQL)
-- Support for PostgreSQL (production) or SQLite (development)
-
-### 🐳 Docker Integration
-
-- Multi-container setup with docker-compose
-- Separate services for frontend, backend, database, and Prisma Studio
-- Environment variables configured
-- One command to start: `docker compose up -d`
-
-### 🎨 Modern UI Components
-
-- Pre-installed shadcn/ui components
-- Tailwind CSS configured with design tokens
-- Dark mode support
-- Responsive layouts
-
----
-
-## 💻 Local Development
-
-### For This CLI Tool (StackForge)
-
-#### Install Dependencies
+To work on the StackForge CLI itself:
 
 ```bash
+git clone https://github.com/Aitaouss/StackForge.git
+cd StackForge
+corepack enable
 pnpm install
-```
-
-#### Build
-
-```bash
 pnpm run build
-```
-
-#### Development Scripts
-
-| Script                    | Description                       |
-| ------------------------- | --------------------------------- |
-| `pnpm run build`          | Compile TypeScript to JavaScript  |
-| `pnpm run watch`          | Watch mode for development        |
-| `pnpm run clean`          | Remove build artifacts            |
-| `pnpm run prepublishOnly` | Clean and build before publishing |
-
-#### Run Locally
-
-```bash
 node ./bin/create-stackforge-app.js
 ```
 
----
+Node.js 18 or newer and pnpm 9 are required. To test a local scaffold without installing its dependencies automatically:
 
-## 📦 What Gets Generated
+```bash
+node ./bin/create-stackforge-app.js demo-app -y \
+  --database sqlite \
+  --no-docker \
+  --no-install
+```
 
-After running StackForge, you'll have:
+## Scripts
 
-✅ Fully configured Next.js frontend with App Router  
-✅ NestJS backend with authentication endpoints  
-✅ Database integration with Prisma ORM  
-✅ JWT authentication working end-to-end  
-✅ Docker setup (if selected)  
-✅ Prisma Studio service (Docker + PostgreSQL)  
-✅ Example protected routes and pages  
-✅ Beautiful UI with shadcn/ui components  
-✅ TypeScript configured across the stack  
-✅ Development and production scripts
+| Command | Purpose |
+| --- | --- |
+| `pnpm run build` | Compile the TypeScript CLI into `dist/`. |
+| `pnpm run watch` | Recompile continuously while developing. |
+| `pnpm run clean` | Remove compiled build output. |
+| `pnpm run smoke` | Build and smoke-test SQLite and PostgreSQL generation. |
+| `pnpm run smoke:sqlite` | Validate a generated SQLite application. |
+| `pnpm run smoke:postgresql` | Validate a generated PostgreSQL application. |
+| `pnpm run smoke:docker` | Validate generated Docker configuration. |
+| `pnpm run smoke:presets` | Generate and validate every supported preset. |
+| `pnpm run smoke:resource` | Validate the CRUD resource generator. |
 
----
+## Repository structure
 
-## 🌐 Connect
+```text
+StackForge/
+├── bin/                         # Executable CLI entry points
+├── src/
+│   ├── commands/                # create, doctor, info, and generate commands
+│   ├── generators/              # Project and package generators
+│   ├── prompts/                 # Interactive project configuration
+│   ├── resource/                # CRUD resource planning and code generation
+│   └── utils/                   # Validation, logging, files, and version helpers
+├── templates/
+│   ├── api/                     # NestJS and Prisma templates
+│   ├── web/                     # Next.js and shadcn/ui templates
+│   ├── packages/                # Shared workspace package templates
+│   └── shared/                  # Root config, CI, Docker, and documentation
+├── scripts/                     # End-to-end smoke tests
+├── landing/                     # StackForge documentation and marketing site
+└── docs/                        # Architecture notes and implementation guides
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request, run the build and the smoke test most relevant to your change.
+
+- [Open an issue](https://github.com/Aitaouss/StackForge/issues/new)
+- [View open issues](https://github.com/Aitaouss/StackForge/issues)
+- [Read the contribution guide](https://stack-forge.aitaouss.me/contributing)
+
+## Contact
 
 <div align="center">
 
-[![GitHub](https://img.shields.io/badge/GitHub-Aitaouss-181717?style=flat&logo=github)](https://github.com/Aitaouss)
-[![Repository](https://img.shields.io/badge/Repository-StackForge-blue?style=flat&logo=github)](https://github.com/Aitaouss/StackForge)
-[![npm](https://img.shields.io/badge/npm-create--stackforge--app-CB3837?style=flat&logo=npm)](https://www.npmjs.com/package/create-stackforge-app)
+[![GitHub](https://img.shields.io/badge/GitHub-Aitaouss-181717?style=for-the-badge&logo=github)](https://github.com/Aitaouss)
+[![Repository](https://img.shields.io/badge/Repository-StackForge-10b981?style=for-the-badge&logo=github)](https://github.com/Aitaouss/StackForge)
+[![npm](https://img.shields.io/badge/npm-create--stackforge--app-CB3837?style=for-the-badge&logo=npm)](https://www.npmjs.com/package/create-stackforge-app)
+[![Website](https://img.shields.io/badge/Website-StackForge-06b6d4?style=for-the-badge&logo=vercel)](https://stack-forge.aitaouss.me/)
 
 </div>
 
----
+## License
 
-## 📄 License
-
-MIT © StackForge
-
----
+Distributed under the MIT License.
 
 <div align="center">
 
-**[⬆ back to top](#-stackforge)**
+Built with care by the StackForge team.
 
-Made with ❤️ by the StackForge team
+[Back to top](#stackforge)
 
 </div>
