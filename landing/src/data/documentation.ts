@@ -139,6 +139,21 @@ export const documentationSections: DocSection[] = [
     commands: ["cd my-app && pnpm install", "cd my-app && docker compose up --build -d"],
   },
   {
+    id: "seo-launch",
+    title: "Launch your app with SEO",
+    paragraphs: [
+      "This setup is for apps generated with the dashboard or minimal preset. You can skip it while developing locally.",
+      "Before building for production, set NEXT_PUBLIC_SITE_URL to the public address of your app. Use the environment settings on your hosting platform, or apps/web/.env.local if you build locally. For Docker Compose, use the generated project's root .env file.",
+      "Without this setting, the generated app asks search engines to skip indexing. Sign-in, registration, and dashboard pages stay excluded from indexing.",
+    ],
+    commands: ["NEXT_PUBLIC_SITE_URL=https://app.example.com"],
+    list: [
+      "Replace https://app.example.com with your own public address, including https://, then build and deploy.",
+      "Open /sitemap.xml on your deployed app and check that it lists URLs on your domain. Add any new public pages to publicPaths in apps/web/src/lib/seo.ts.",
+      "Verify your site in Google Search Console and submit the sitemap URL. Use URL Inspection to check whether Google has indexed your homepage.",
+    ],
+  },
+  {
     id: "troubleshooting",
     title: "Troubleshooting",
     list: [

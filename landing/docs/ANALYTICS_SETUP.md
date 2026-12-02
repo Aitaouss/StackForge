@@ -124,7 +124,7 @@ Complements GA4 with **search** performance (not real-time on-site visitors).
 
 ### B3. After verification
 
-- [ ] Submit sitemap when you have one (e.g. `https://stack-forge.aitaouss.me/sitemap.xml` — add sitemap in a later task if missing).
+- [ ] Submit `https://stack-forge.aitaouss.me/sitemap.xml` after deploying the site.
 - [ ] Check **Pages** and **Queries** after a few days (data is delayed).
 
 ---

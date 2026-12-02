@@ -2,6 +2,19 @@ import Link from 'next/link';
 import { ArrowRight, Database, Layers, Shield, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { pageMetadata, siteDescription, siteName, siteUrl } from '@/lib/seo';
+
+export const metadata = pageMetadata({ title: siteName, description: siteDescription, path: '/' });
+
+const websiteSchema = siteUrl
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: siteName,
+      description: siteDescription,
+      url: new URL('/', siteUrl).href,
+    }
+  : undefined;
 
 const features = [
   {
@@ -24,6 +37,14 @@ const features = [
 export default function MarketingPage() {
   return (
     <div className="relative min-h-screen overflow-hidden">
+      {websiteSchema && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteSchema).replace(/</g, '\\u003c'),
+          }}
+        />
+      )}
       <div className="pointer-events-none absolute inset-0 grid-pattern opacity-40" aria-hidden />
       <div
         className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[640px] -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[120px]"
