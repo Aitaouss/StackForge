@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { siteUrl } from "@/lib/seo";
+import { siteName, siteUrl } from "@/lib/seo";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { StackForgeChatbot } from "@/components/chatbot/stackforge-chatbot";
@@ -30,7 +30,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: "StackForge",
+  title: siteName,
+  applicationName: siteName,
   robots: process.env.VERCEL_ENV === "preview" ? { index: false } : undefined,
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

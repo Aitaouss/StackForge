@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 
+export const siteName = "StackForge";
 export const siteUrl = new URL(
-  process.env.NEXT_PUBLIC_SITE_URL || "https://stack-forge.aitaouss.me",
+  process.env.NEXT_PUBLIC_SITE_URL || "https://stack-forge.aitaouss.me/",
 );
 
 export const publicPages = {
   "/": {
-    title: "StackForge — Full-stack Next.js and NestJS scaffolding CLI",
+    title: "StackForge CLI | Next.js & NestJS App Generator",
     description:
-      "Scaffold a Next.js and NestJS monorepo with shared Zod contracts, Prisma, authentication, Tailwind, and Docker using create-stackforge-app.",
+      "Generate a Next.js and NestJS monorepo with one StackForge CLI command. Get Prisma, JWT authentication, shared Zod contracts, GitHub Actions CI, and optional Docker.",
   },
   "/docs": {
     title: "Documentation — StackForge",
@@ -38,7 +39,7 @@ export function pageMetadata(path: keyof typeof publicPages): Metadata {
       title,
       description,
       url,
-      siteName: "StackForge",
+      siteName,
       locale: "en_US",
       type: "website",
       images: [{ url: image, width: 1200, height: 630, alt: "StackForge — create-stackforge-app" }],
