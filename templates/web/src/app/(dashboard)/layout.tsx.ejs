@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { DashboardHeader } from '@/components/dashboard-header';
+
+export const metadata: Metadata = { robots: { index: false } };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (

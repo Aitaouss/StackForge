@@ -1,16 +1,14 @@
 import { CommandBlock } from "@/components/command-block";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { StackForgeChatbot } from "@/components/chatbot/stackforge-chatbot";
 import { contributingSections } from "@/data/contributing";
 import { fetchNpmWeeklyDownloads } from "@/lib/npm-downloads";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 
-export const metadata: Metadata = {
-  title: "Contributing — StackForge",
-  description: "How to develop the create-stackforge-app CLI and the StackForge landing site.",
-};
+export const metadata = pageMetadata("/contributing");
 
 export default async function ContributingPage() {
   const npmStats = await fetchNpmWeeklyDownloads();
@@ -22,6 +20,7 @@ export default async function ContributingPage() {
       <main className="border-t border-white/10 px-4 py-16 sm:px-6 sm:py-20">
         <div className="mx-auto max-w-3xl space-y-12">
           <header>
+            <Breadcrumbs label="Contributing" path="/contributing" />
             <h1 className="text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
               Contributing
             </h1>

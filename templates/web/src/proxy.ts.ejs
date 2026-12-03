@@ -14,11 +14,15 @@ export function proxy(request: NextRequest) {
   if (isProtected && !token) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('from', pathname);
-    return NextResponse.redirect(loginUrl);
+    const response = NextResponse.redirect(loginUrl);
+    response.headers.set('X-Robots-Tag', 'noindex');
+    return response;
   }
 
   if (isAuthRoute && token) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    const response = NextResponse.redirect(new URL('/dashboard', request.url));
+    response.headers.set('X-Robots-Tag', 'noindex');
+    return response;
   }
 
   return NextResponse.next();

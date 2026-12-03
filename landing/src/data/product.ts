@@ -1,5 +1,5 @@
 /** Published create-stackforge-app version shown on the landing site. */
-export const CLI_VERSION = "1.5.3";
+export const CLI_VERSION = "1.6.0";
 
 /** Hero / changelog link (GitHub release). */
 export const RELEASE_NOTES_URL =

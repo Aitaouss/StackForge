@@ -62,6 +62,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         - NEXT_PUBLIC_API_URL=http://localhost:3001
+        - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-}
     container_name: <%= projectName %>-web
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:3001

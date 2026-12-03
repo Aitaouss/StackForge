@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Providers } from '@/components/providers';
+import { siteDescription, siteName, siteUrl } from '@/lib/seo';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: '<%= projectName %>',
-  description: '<%= projectDescription %>',
+  metadataBase: siteUrl,
+  title: { default: siteName, template: `%s | ${siteName}` },
+  description: siteDescription,
+  robots: !siteUrl || process.env.VERCEL_ENV === 'preview' ? { index: false } : undefined,
 };
 
 export default function RootLayout({

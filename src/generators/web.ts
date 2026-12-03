@@ -51,6 +51,22 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
       output: path.join(webRoot, 'src', 'app', 'layout.tsx'),
     },
     {
+      template: 'src/app/robots.ts.ejs',
+      output: path.join(webRoot, 'src', 'app', 'robots.ts'),
+    },
+    {
+      template: 'src/app/sitemap.ts.ejs',
+      output: path.join(webRoot, 'src', 'app', 'sitemap.ts'),
+    },
+    {
+      template: 'src/app/opengraph-image.tsx.ejs',
+      output: path.join(webRoot, 'src', 'app', 'opengraph-image.tsx'),
+    },
+    {
+      template: 'src/app/not-found.tsx.ejs',
+      output: path.join(webRoot, 'src', 'app', 'not-found.tsx'),
+    },
+    {
       template: 'src/app/(marketing)/page.tsx.ejs',
       output: path.join(webRoot, 'src', 'app', '(marketing)', 'page.tsx'),
     },
@@ -77,6 +93,10 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
     {
       template: 'src/lib/utils.ts.ejs',
       output: path.join(webRoot, 'src', 'lib', 'utils.ts'),
+    },
+    {
+      template: 'src/lib/seo.ts.ejs',
+      output: path.join(webRoot, 'src', 'lib', 'seo.ts'),
     },
     {
       template: 'src/lib/auth-cookie.ts.ejs',

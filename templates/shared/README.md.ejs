@@ -57,6 +57,10 @@ API env lives in `apps/api/.env` (see `apps/api/.env.example`).
 
 <% if (includeWeb) { %>Web env: `apps/web/.env.local` (see `.env.local.example`).
 
+Set `NEXT_PUBLIC_SITE_URL` to your public origin (for example, `https://example.com`) before building a deployment you want indexed. With Docker Compose, set it in your shell or the project-root `.env` before building. Without a public origin the site opts out of indexing. Add new public pages to `publicPaths` in `apps/web/src/lib/seo.ts` so they appear in the sitemap.
+
+After deploying, verify ownership in [Google Search Console](https://search.google.com/search-console) and submit `/sitemap.xml`.
+
 <% } %><% if (database === 'postgresql' && docker) { %>
 ### Option 1: Run the Full Stack with Docker
 
