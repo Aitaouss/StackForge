@@ -1,6 +1,7 @@
 "use client";
 
-import { Anvil, MessageSquare, X } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { CHATBOT_GREETING, SUGGESTED_QUESTIONS } from "@/data/stackforge-chatbot";
 import { findChatbotAnswer } from "@/lib/chatbot/find-chatbot-answer";
@@ -69,7 +70,7 @@ export function StackForgeChatbot() {
       <dialog id={panelId} ref={dialog} className="sf-chat-panel" aria-labelledby={titleId} onClose={() => launcher.current?.focus()}>
         <div className="sf-chat-layout">
           <header className="sf-chat-header">
-            <span className="sf-brand-mark"><Anvil size={16} aria-hidden /></span>
+            <Image className="sf-brand-mark" src="/icon.svg" width={32} height={32} alt="" unoptimized />
             <h2 id={titleId}>StackForge Assistant</h2>
             <button type="button" className="sf-copy" onClick={() => dialog.current?.close()} aria-label="Close chat">
               <X size={17} aria-hidden />

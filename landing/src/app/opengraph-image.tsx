@@ -1,11 +1,14 @@
 import { ImageResponse } from "next/og";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
-export const runtime = "edge";
 export const alt = "StackForge — create-stackforge-app";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  const wordmark = await readFile(join(process.cwd(), "public", "brand", "wordmark-dark.png"));
+
   return new ImageResponse(
     (
       <div
@@ -21,6 +24,15 @@ export default function OpenGraphImage() {
           fontFamily: "system-ui, sans-serif",
         }}
       >
+        {/* ImageResponse renders the supplied wordmark into the social image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`data:image/png;base64,${wordmark.toString("base64")}`}
+          width={336}
+          height={87.5}
+          alt=""
+          style={{ marginLeft: -20, marginBottom: 20 }}
+        />
         <div
           style={{
             fontSize: 28,

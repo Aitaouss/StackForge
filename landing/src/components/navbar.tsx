@@ -1,10 +1,11 @@
 "use client";
 
-import { Anvil, Github, Menu, Star, X } from "lucide-react";
+import { Github, Menu, Star, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CLI_VERSION } from "@/data/product";
+import { BrandLogo } from "./brand-logo";
 import { ThemeToggle } from "./theme-toggle";
 import { TrackedGitHubLink } from "./tracked-github-link";
 import { TrackedNpmLink } from "./tracked-npm-link";
@@ -99,8 +100,8 @@ export function Navbar({ stars }: { stars: number | null }) {
     >
       <div className="sf-shell sf-navbar">
         <Link href="/" className="sf-brand" onClick={() => { setMenuOpen(false); setHash(""); }}>
-          <span className="sf-brand-mark"><Anvil size={18} aria-hidden /></span>
-          StackForge <span className="sf-nav-version">v{CLI_VERSION}</span>
+          <BrandLogo />
+          <span className="sf-nav-version">v{CLI_VERSION}</span>
         </Link>
         <nav className="sf-nav-main" aria-label="Main navigation">{links}</nav>
         <div className="sf-nav-actions">

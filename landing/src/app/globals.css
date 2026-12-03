@@ -95,7 +95,12 @@ button:disabled { cursor: not-allowed; }
 .sf-header { position: sticky; top: 0; z-index: 40; background: var(--background); border-bottom: 1px solid var(--border); }
 .sf-navbar { height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .sf-brand { display: inline-flex; align-items: center; gap: .6rem; font-weight: 680; letter-spacing: -.035em; white-space: nowrap; }
-.sf-brand-mark { display: grid; width: 2rem; height: 2rem; place-content: center; border: 1px solid var(--border-hover); border-radius: .45rem; color: var(--accent-text); background: var(--surface); }
+.sf-brand-mark { width: 2rem; height: 2rem; flex: none; }
+.sf-wordmark { display: block; width: 7.75rem; flex: none; }
+.sf-wordmark img { width: 100%; height: auto; }
+.sf-wordmark-light, :root[data-theme="light"] .sf-wordmark-dark { display: none; }
+:root[data-theme="light"] .sf-wordmark-light { display: block; }
+.sf-footer .sf-wordmark { width: 9rem; }
 .sf-nav-version { color: var(--muted); font: .7rem var(--font-geist-mono); letter-spacing: 0; }
 .sf-nav-main { display: none; height: 100%; align-items: stretch; gap: .2rem; }
 .sf-nav-link { display: inline-flex; align-items: center; padding: 0 .65rem; color: var(--secondary); font-size: .84rem; white-space: nowrap; border-bottom: 1px solid transparent; }

@@ -35,6 +35,7 @@ export default async function HomePage() {
               codeRepository: "https://github.com/Aitaouss/StackForge",
               programmingLanguage: "TypeScript",
               url: homepageUrl,
+              image: new URL("/apple-icon.png", siteUrl).href,
               author: {
                 "@type": "Person",
                 name: "Aimen Taoussi",

@@ -1,6 +1,7 @@
-import { Anvil, ArrowRight, Github } from "lucide-react";
+import { ArrowRight, Github } from "lucide-react";
 import Link from "next/link";
 import { CLI_VERSION, LICENSE_URL, PRIMARY_INSTALL_CMD, RELEASE_NOTES_URL } from "@/data/product";
+import { BrandLogo } from "./brand-logo";
 import { CommandBlock } from "./command-block";
 import { TrackedGitHubLink } from "./tracked-github-link";
 import { TrackedNpmLink } from "./tracked-npm-link";
@@ -32,8 +33,7 @@ export function Footer() {
         <div className="sf-footer-content">
           <div>
             <Link href="/" className="sf-brand">
-              <span className="sf-brand-mark"><Anvil size={18} aria-hidden /></span>
-              StackForge
+              <BrandLogo />
             </Link>
             <p className="sf-inline-meta mt-3">create-stackforge-app v{CLI_VERSION}</p>
           </div>

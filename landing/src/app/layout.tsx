@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   robots: process.env.VERCEL_ENV === "preview" ? { index: false } : undefined,
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "512x512" }],
   },
 };
 
