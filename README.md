@@ -17,9 +17,9 @@ An opinionated CLI for generating typed, production-ready pnpm monorepos with Ne
 
 <br />
 
-[![StackForge homepage with the CLI terminal demo](docs/images/stackforge-homepage.png)](https://stack-forge.aitaouss.me/)
+[![StackForge Command Builder showing scaffold options and a generated command](docs/images/stackforge-command-builder.png)](https://stack-forge.aitaouss.me/build)
 
-<sub>Click the preview to explore StackForge.</sub>
+<sub>Click the preview to open the Command Builder.</sub>
 
 </div>
 
