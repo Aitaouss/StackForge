@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="landing/public/brand/wordmark-dark.png">
+  <img src="landing/public/brand/wordmark-light.png" alt="StackForge logo" width="300">
+</picture>
+
 # StackForge
 
 ### Ship full-stack apps in seconds, not weekends.
