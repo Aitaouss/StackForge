@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CLI_VERSION } from "@/data/product";
+import { ThemeToggle } from "./theme-toggle";
 import { TrackedGitHubLink } from "./tracked-github-link";
 import { TrackedNpmLink } from "./tracked-npm-link";
 
@@ -102,18 +103,21 @@ export function Navbar({ stars }: { stars: number | null }) {
           StackForge <span className="sf-nav-version">v{CLI_VERSION}</span>
         </Link>
         <nav className="sf-nav-main" aria-label="Main navigation">{links}</nav>
-        <div className="sf-nav-tools">{projectLinks}</div>
-        <button
-          ref={menuButton}
-          type="button"
-          className="sf-action sf-action-muted sf-menu-toggle !px-3"
-          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-navigation"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          {menuOpen ? <X size={19} aria-hidden /> : <Menu size={19} aria-hidden />}
-        </button>
+        <div className="sf-nav-actions">
+          <div className="sf-nav-tools">{projectLinks}</div>
+          <ThemeToggle />
+          <button
+            ref={menuButton}
+            type="button"
+            className="sf-action sf-action-muted sf-header-button sf-menu-toggle"
+            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X size={19} aria-hidden /> : <Menu size={19} aria-hidden />}
+          </button>
+        </div>
       </div>
       <div id="mobile-navigation" className="sf-mobile-menu" hidden={!menuOpen}>
         <div className="sf-shell py-3">
