@@ -1,73 +1,60 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { CommandBlock } from "./command-block";
-import { Reveal } from "@/components/motion/reveal";
+import { SectionHeading } from "./section-heading";
 
-const FLAGS = [
-  { flag: "-y, --yes", desc: "Skip all prompts and use defaults (PostgreSQL, Docker, auto-install)" },
-  { flag: "-p, --preset <name>", desc: "dashboard (default), minimal, or api (NestJS-only, no web app)" },
-  { flag: "-d, --database <type>", desc: "Database: postgresql or sqlite" },
-  { flag: "--docker / --no-docker", desc: "Generate or skip Docker support" },
-  { flag: "--install / --no-install", desc: "Install dependencies automatically or skip" },
-  { flag: "-c, --cwd <path>", desc: "Working directory for project output" },
-] as const;
+const flags = [
+  ["-y, --yes", "Skip interactive prompts", "Off"],
+  ["-p, --preset <name>", "Select dashboard, minimal, or api", "dashboard"],
+  ["-d, --database <type>", "Select postgresql or sqlite", "postgresql"],
+  ["--docker / --no-docker", "Include or skip Docker files", "Include"],
+  ["--install / --no-install", "Install workspace dependencies automatically", "Install"],
+  ["-c, --cwd <path>", "Set the parent directory of generated output", "Current directory"],
+  ["-h, --help", "Show usage and available flags", "—"],
+  ["-V, --version", "Show the CLI version (top-level flag)", "—"],
+];
 
-const EXAMPLES = [
-  "npx create-stackforge-app@latest my-app -y",
-  "npx create-stackforge-app@latest my-api -y --preset api",
-  "npx create-stackforge-app@latest my-app -y --preset minimal --database sqlite --no-docker",
+const examples = [
+  ["Dashboard defaults", "Create the full dashboard with the default PostgreSQL and Docker setup.", "npx create-stackforge-app@latest my-app -y"],
+  ["API only", "Generate a NestJS API and shared packages without a Next.js app.", "npx create-stackforge-app@latest my-api -y --preset api"],
+  ["Minimal with SQLite", "Start with a simpler web app and a local database file.", "npx create-stackforge-app@latest my-app -y --preset minimal --database sqlite"],
+  ["Without Docker", "Use SQLite and omit Dockerfiles and Compose.", "npx create-stackforge-app@latest my-app -y --database sqlite --no-docker"],
+  ["Scaffold in automation", "Write into an existing workspace directory and install dependencies later.", "npx create-stackforge-app@latest my-app -y --cwd ./projects --no-install"],
 ];
 
 export function CliFlags() {
   return (
-    <section id="cli" className="border-t border-white/10 px-4 py-20 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <Reveal className="max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
-            CLI flags & automation
-          </h2>
-          <p className="mt-4 text-zinc-400">
-            Use interactive prompts locally, or pass flags in CI and scripts for repeatable scaffolds.{" "}
-            <Link href="/build" className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300">
-              Build your command →
-            </Link>
-          </p>
-        </Reveal>
-
-        <Reveal delay={0.1} y={20}>
-          <div className="mt-10 overflow-x-auto rounded-xl border border-white/10">
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="bg-zinc-900/80 text-zinc-400">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Flag</th>
-                  <th className="px-4 py-3 font-medium">Description</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {FLAGS.map((row) => (
-                  <tr key={row.flag} className="bg-zinc-950/50 transition hover:bg-zinc-900/40">
-                    <td className="px-4 py-3 font-mono text-xs text-emerald-300 sm:text-sm">
-                      {row.flag}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-400">{row.desc}</td>
-                  </tr>
+    <section id="cli" className="sf-section" aria-labelledby="cli-heading">
+      <div className="sf-shell">
+        <SectionHeading id="cli-heading" label="CLI reference" title="Built for automation.">
+          Run the interactive wizard for a guided setup, or pass flags with <code>-y</code> for a repeatable scaffold in scripts and CI.
+        </SectionHeading>
+        <div className="sf-cli-grid">
+          <div className="sf-panel sf-table-panel">
+            <table className="sf-table">
+              <caption className="sr-only">StackForge CLI options and defaults</caption>
+              <thead><tr><th>Flag</th><th>Purpose</th><th>Default with -y</th></tr></thead>
+              <tbody>
+                {flags.map(([flag, purpose, fallback]) => (
+                  <tr key={flag}><th scope="row"><code>{flag}</code></th><td>{purpose}</td><td>{fallback}</td></tr>
                 ))}
               </tbody>
             </table>
+            <p className="sf-table-note">
+              Run <code>pnpm run doctor</code> and <code>pnpm run info</code> from a generated project’s root.
+            </p>
           </div>
-        </Reveal>
-
-        <Reveal delay={0.15} className="mt-10 space-y-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Examples</h3>
-          {EXAMPLES.map((cmd) => (
-            <CommandBlock key={cmd} command={cmd} variant="bar" />
-          ))}
-          <p className="text-sm text-zinc-500">
-            Inside a generated project:{" "}
-            <code className="text-emerald-300/90">pnpm run doctor</code> and{" "}
-            <code className="text-emerald-300/90">pnpm run info</code> from the generated project
-            root.
-          </p>
-        </Reveal>
+          <div className="sf-cli-examples">
+            <h3>Scaffold recipes</h3>
+            {examples.map(([title, note, command]) => (
+              <article key={title}>
+                <h4>{title}</h4><p>{note}</p>
+                <CommandBlock command={command} compact />
+              </article>
+            ))}
+            <Link href="/build" className="sf-link inline-flex items-center gap-2 text-sm">Build your own command <ArrowRight size={15} aria-hidden /></Link>
+          </div>
+        </div>
       </div>
     </section>
   );

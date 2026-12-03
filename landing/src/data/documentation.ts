@@ -12,7 +12,7 @@ export const documentationSections: DocSection[] = [
     id: "introduction",
     title: "Introduction",
     paragraphs: [
-      "create-stackforge-app scaffolds a production-ready pnpm monorepo: apps/web (Next.js 14 App Router), apps/api (NestJS), packages/contracts (shared Zod types), other shared packages, Prisma, PostgreSQL or SQLite, Tailwind + shadcn/ui, JWT auth, optional Docker, and generated CI.",
+      "create-stackforge-app scaffolds a production-ready pnpm monorepo: apps/web (Next.js 16 App Router), apps/api (NestJS), packages/contracts (shared Zod types), other shared packages, Prisma, PostgreSQL or SQLite, Tailwind + shadcn/ui, JWT auth, optional Docker, and generated CI.",
       "Generated projects include pnpm scripts for stackforge doctor and info (via create-stackforge-app as a dev dependency). Run create with npx—no global install. Node.js 18+.",
     ],
   },
@@ -111,7 +111,7 @@ export const documentationSections: DocSection[] = [
     id: "requirements",
     title: "Requirements",
     paragraphs: [
-      "CLI: Node.js >= 18. Generated apps use pnpm workspaces—enable Corepack if pnpm is missing:",
+      "The CLI supports Node.js 18+. Generated Next.js 16 apps require Node.js 20.9 or later. The generated Dockerfiles and CI use Node.js 22. Enable pnpm through Corepack if it is available on your system.",
     ],
     commands: ["corepack enable", "corepack prepare pnpm@9 --activate"],
   },

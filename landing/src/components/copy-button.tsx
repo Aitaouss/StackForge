@@ -1,49 +1,45 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-type CopyButtonProps = {
+export function CopyButton({ text, className, label = "Copy", iconOnly = false, disabled = false }: {
   text: string;
   className?: string;
   label?: string;
-};
+  iconOnly?: boolean;
+  disabled?: boolean;
+}) {
+  const [status, setStatus] = useState<"copied" | "error" | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-export function CopyButton({ text, className, label = "Copy" }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = useCallback(async () => {
+  async function copy() {
+    clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setStatus("copied");
     } catch {
-      /* clipboard unavailable */
+      setStatus("error");
     }
-  }, [text]);
+    timer.current = setTimeout(() => setStatus(null), 2400);
+  }
 
+  const feedback = status === "copied" ? "Copied" : status === "error" ? "Copy failed" : label;
   return (
     <button
       type="button"
-      onClick={handleCopy}
-      aria-label={copied ? "Copied" : label}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-all hover:scale-[1.02] hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500",
-        className,
-      )}
+      onClick={copy}
+      disabled={disabled}
+      title={feedback}
+      aria-label={label}
+      data-copied={status === "copied"}
+      className={cn("sf-copy", className)}
     >
-      {copied ? (
-        <>
-          <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-          Copied!
-        </>
-      ) : (
-        <>
-          <Copy className="h-3.5 w-3.5" aria-hidden />
-          {label}
-        </>
-      )}
+      {status === "copied" ? <Check size={15} aria-hidden /> : <Copy size={14} aria-hidden />}
+      {!iconOnly && <span aria-hidden>{feedback}</span>}
+      <span className="sr-only" role="status">{status ? feedback : ""}</span>
     </button>
   );
 }

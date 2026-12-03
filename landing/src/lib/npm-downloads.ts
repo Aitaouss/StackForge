@@ -33,3 +33,17 @@ export async function fetchNpmWeeklyDownloads(): Promise<NpmWeeklyDownloads | nu
 export function formatWeeklyDownloads(count: number): string {
   return new Intl.NumberFormat("en-US").format(count);
 }
+
+export async function fetchLatestCliVersion(): Promise<string | null> {
+  try {
+    const response = await fetch("https://registry.npmjs.org/-/package/create-stackforge-app/dist-tags", {
+      next: { revalidate: 3600 },
+    });
+    if (!response.ok) return null;
+
+    const { latest } = await response.json();
+    return typeof latest === "string" && /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(latest) ? latest : null;
+  } catch {
+    return null;
+  }
+}

@@ -5,10 +5,10 @@ import { JsonLd } from "./json-ld";
 export function Breadcrumbs({ label, path }: { label: string; path: string }) {
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-5 text-sm text-zinc-400">
+      <nav aria-label="Breadcrumb" className="sf-breadcrumbs">
         <ol className="flex items-center gap-2">
           <li>
-            <Link href="/" className="hover:text-emerald-300">Home</Link>
+            <Link href="/" className="hover:text-[var(--foreground)]">Home</Link>
           </li>
           <li aria-current="page">
             <span aria-hidden="true" className="mr-2">/</span>

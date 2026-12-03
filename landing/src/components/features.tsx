@@ -1,125 +1,112 @@
-"use client";
-
 import {
-  Activity,
-  Box,
-  Database,
-  FileCode2,
-  Layers,
-  ShieldCheck,
-  TestTube2,
-  Terminal,
+  Activity, ArrowRight, Boxes, Braces, Check, Container, Database, FileCode2,
+  Folder, GitPullRequest, KeyRound, Layers3, Package, Terminal,
 } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
-import { cn } from "@/lib/utils";
-import { Reveal } from "@/components/motion/reveal";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { LOGIN_SCHEMA, PRISMA_MODEL } from "@/data/workspace-examples";
+import { CodePreview } from "./code-preview";
+import { SectionHeading } from "./section-heading";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+function Feature({ title, description, icon: Icon, children, wide = false }: {
+  title: string; description: string; icon: LucideIcon; children: ReactNode; wide?: boolean;
+}) {
+  return (
+    <article className={`sf-panel sf-feature ${wide ? "sf-feature-wide" : ""}`}>
+      <header>
+        <span className="sf-feature-icon"><Icon size={18} aria-hidden /></span>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </header>
+      <div className="sf-feature-visual">{children}</div>
+    </article>
+  );
+}
 
-const FEATURES = [
-  {
-    icon: Layers,
-    title: "Full-stack monorepo",
-    description:
-      "pnpm workspaces under apps/web and apps/api plus packages/* — shared dev, lint, typecheck, test, and build scripts.",
-    className: "sm:col-span-2",
-  },
-  {
-    icon: FileCode2,
-    title: "Shared Zod contracts",
-    description:
-      "packages/contracts keeps NestJS DTO validation and web API types aligned—one source of truth for auth and users.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure auth baseline",
-    description:
-      "End-to-end JWT authentication: bcrypt passwords, /auth/me hydration, login redirects, and protected users API.",
-  },
-  {
-    icon: Database,
-    title: "Prisma migrations",
-    description:
-      "PostgreSQL or SQLite with migrate deploy, Docker Postgres on :5433, and Prisma Studio in compose (localhost-only).",
-  },
-  {
-    icon: Activity,
-    title: "Production baseline",
-    description:
-      "GET /health, Zod env validation, Helmet, rate limits, request IDs, and consistent API error responses.",
-  },
-  {
-    icon: TestTube2,
-    title: "Tests & CI template",
-    description:
-      "Jest unit tests, Supertest e2e, ESLint on web and API, plus .github/workflows/ci.yml in every app.",
-  },
-  {
-    icon: Box,
-    title: "Docker that runs",
-    description:
-      "Multi-stage production images for API and web, PostgreSQL health checks, migrations, and localhost-only Prisma Studio.",
-  },
-  {
-    icon: Terminal,
-    title: "CLI, presets & manifest",
-    description:
-      "--preset dashboard | minimal | api, stackforge.json v2, stackforge doctor/info, and AGENTS.md for tooling.",
-  },
-];
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.55, ease: EASE },
-  },
-};
+function VisualRow({ items }: { items: string[] }) {
+  return (
+    <ol className="sf-mini-flow">
+      {items.map((item, index) => (
+        <li key={item}>{index > 0 && <ArrowRight size={13} aria-hidden />}<span>{item}</span></li>
+      ))}
+    </ol>
+  );
+}
 
 export function Features() {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <section id="features" className="border-t border-white/10 px-4 py-20 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <Reveal className="max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
-            Everything you need to start shipping
-          </h2>
-          <p className="mt-4 text-zinc-400">
-            One command generates a typed full-stack foundation—shared contracts, auth, data layer,
-            security, tests, and deploy paths included.
-          </p>
-        </Reveal>
-
-        <motion.div
-          className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3"
-          initial={reduceMotion ? false : "hidden"}
-          whileInView={reduceMotion ? undefined : "visible"}
-          viewport={{ once: true, amount: 0.08 }}
-          variants={{
-            visible: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
-          }}
-        >
-          {FEATURES.map((feature) => (
-            <motion.article
-              key={feature.title}
-              variants={reduceMotion ? undefined : cardVariants}
-              className={cn(
-                "glass group rounded-xl p-6 transition duration-300 hover:scale-[1.01] hover:border-emerald-500/25 hover:shadow-glow-sm",
-                feature.className,
-              )}
-            >
-              <feature.icon
-                className="h-8 w-8 text-emerald-400/90 transition group-hover:scale-105 group-hover:text-emerald-300"
-                aria-hidden
-              />
-              <h3 className="mt-4 text-lg font-semibold text-zinc-100">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{feature.description}</p>
-            </motion.article>
-          ))}
-        </motion.div>
+    <section id="features" className="sf-section" aria-labelledby="features-heading">
+      <div className="sf-shell">
+        <SectionHeading id="features-heading" label="What ships" title="Everything you need. Already connected.">
+          Start with a generated workspace where authentication, data, contracts, and tooling work together.
+        </SectionHeading>
+        <div className="sf-bento">
+          <Feature wide icon={Layers3} title="A full-stack monorepo" description="Develop your web app, API, and shared packages from one pnpm workspace.">
+            <div className="sf-workspace-mini">
+              <div className="sf-window-bar"><span className="sf-window-tab"><Folder size={15} aria-hidden /> pnpm workspace</span></div>
+              <div className="sf-workspace-apps">
+                <div><FileCode2 size={16} aria-hidden /><code>apps/web</code><span>Next.js</span></div>
+                <div><Boxes size={16} aria-hidden /><code>apps/api</code><span>NestJS</span></div>
+              </div>
+              <div className="sf-workspace-shared">
+                <p><Package size={14} aria-hidden /><code>packages/contracts</code></p>
+                <p><Package size={14} aria-hidden /><code>packages/typescript-config</code></p>
+                <p><Package size={14} aria-hidden /><code>packages/eslint-config</code></p>
+              </div>
+            </div>
+          </Feature>
+          <Feature wide icon={Braces} title="One contract across both apps" description="The client uses types inferred from the same Zod schema that validates requests in NestJS.">
+            <div className="sf-mini-window">
+              <div className="sf-window-bar"><span className="sf-window-tab"><FileCode2 size={15} aria-hidden /> contracts/src/auth.ts</span></div>
+              <CodePreview source={LOGIN_SCHEMA} label="Generated Zod login schema excerpt" />
+              <div className="sf-mini-contract">
+                <span><code>LoginInput</code> · web client</span>
+                <span><code>LoginDto</code> · NestJS API</span>
+              </div>
+            </div>
+          </Feature>
+          <Feature icon={KeyRound} title="Authentication wired in" description="The API validates credentials and returns a JWT. Protected endpoints check the bearer token.">
+            <VisualRow items={["Login", "Validate", "Issue JWT", "/auth/me"]} />
+          </Feature>
+          <Feature icon={Database} title="A database you choose" description="Use Prisma and the included migrations with either PostgreSQL or SQLite.">
+            <div className="sf-mini-window sf-database-mini">
+              <div className="sf-window-bar"><span className="sf-window-tab">PostgreSQL / SQLite</span></div>
+              <CodePreview source={PRISMA_MODEL} label="Generated Prisma User model excerpt" />
+            </div>
+          </Feature>
+          <Feature icon={Activity} title="A production baseline" description="The generated API includes these checks and safeguards.">
+            <ul className="sf-check-list">
+              {["GET /health", "Zod environment validation", "Rate limiting", "Helmet security headers", "X-Request-ID"].map((item) => (
+                <li key={item}><Check size={14} aria-hidden />{item}</li>
+              ))}
+            </ul>
+          </Feature>
+          <Feature icon={GitPullRequest} title="Tests and CI" description="GitHub Actions runs lint, type checks, API tests, and builds on pull requests.">
+            <VisualRow items={["Install", "Lint", "Types", "Test", "Build"]} />
+          </Feature>
+          <Feature icon={Container} title="Optional Docker" description="Build images for the generated apps. PostgreSQL configurations also include Postgres and local Prisma Studio.">
+            <div className="sf-container-mini">
+              <p className="sf-inline-meta">docker-compose.yml</p>
+              <div className="sf-compose-flow">
+                <span>Web*</span><ArrowRight size={13} aria-hidden /><span>API</span>
+                <ArrowRight size={13} aria-hidden /><span>Postgres†</span>
+              </div>
+              <p className="mb-2"><span>Prisma Studio†</span> connects to Postgres.</p>
+              <p>* Web presets &nbsp; † PostgreSQL only</p>
+            </div>
+          </Feature>
+          <Feature icon={Terminal} title="Presets and diagnostics" description="Choose Dashboard, Minimal, or API only. Inspect any generated workspace from its root.">
+            <div className="sf-diagnostics-mini font-mono">
+              <p><span aria-hidden>$</span> pnpm run doctor</p>
+              <p><span aria-hidden>$</span> pnpm run info</p>
+              <p>stackforge.json &nbsp; AGENTS.md</p>
+            </div>
+          </Feature>
+        </div>
+        <Link href="#architecture" className="sf-link mt-6 inline-flex items-center gap-2 text-sm">
+          Explore the generated workspace <ArrowRight size={15} aria-hidden />
+        </Link>
       </div>
     </section>
   );
