@@ -2,9 +2,19 @@ import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { siteUrl } from "@/lib/seo";
+import { Navbar } from "@/components/navbar";
+import { Footer } from "@/components/footer";
+import { StackForgeChatbot } from "@/components/chatbot/stackforge-chatbot";
+import { fetchGitHubStars } from "@/lib/github-stars";
+import { THEME_STORAGE_KEY } from "@/lib/theme";
 import "./globals.css";
 
 const gaId = process.env.NEXT_PUBLIC_GA_ID;
+const initializeTheme = `try {
+  if (localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)}) === 'light') {
+    document.documentElement.dataset.theme = 'light';
+  }
+} catch {}`;
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,15 +38,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const stars = await fetchGitHubStars();
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
+      </head>
       <body className="min-h-screen font-sans antialiased">
+        <a href="#main-content" className="sf-action sf-skip">Skip to content</a>
+        <Navbar stars={stars} />
         {children}
+        <Footer />
+        <StackForgeChatbot />
         {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
       </body>
     </html>

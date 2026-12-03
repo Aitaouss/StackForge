@@ -34,7 +34,7 @@ export const stackforgeKnowledge: ChatbotKnowledgeItem[] = [
     id: "what-is",
     keywords: ["stackforge", "what is", "about", "create-stackforge-app", "cli", "tool", "scaffold"],
     questions: ["What is StackForge?", "What does StackForge do?"],
-    answer: `StackForge is the **create-stackforge-app** CLI—a scaffolding tool that generates a production-ready pnpm monorepo with **apps/web** (Next.js 14), **apps/api** (NestJS), **packages/contracts** (shared Zod types), Prisma, JWT auth, Tailwind + shadcn/ui, optional Docker, **stackforge.json v2**, and **stackforge doctor** / **info**.
+    answer: `StackForge is the **create-stackforge-app** CLI—a scaffolding tool that generates a production-ready pnpm monorepo with **apps/web** (Next.js 16), **apps/api** (NestJS), **packages/contracts** (shared Zod types), Prisma, JWT auth, Tailwind + shadcn/ui, optional Docker, **stackforge.json v2**, and **stackforge doctor** / **info**.
 
 Run it with:
 
@@ -67,7 +67,7 @@ npx create-stackforge-app@latest
     ],
     answer: `Confirmed stack from this project:
 
-- **Frontend:** Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Lucide, Axios
+- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui, Lucide, Axios
 - **Backend:** NestJS, JWT authentication (register, login, guards)
 - **Data:** Prisma ORM with **PostgreSQL** or **SQLite**
 - **Contracts:** Zod in **packages/contracts** — Nest DTOs and web API types stay aligned

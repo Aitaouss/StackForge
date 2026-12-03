@@ -1,36 +1,16 @@
-"use client";
-
 import type { ScaffoldStep } from "@/lib/build-scaffold-steps";
-import { cn } from "@/lib/utils";
-import { CopyButton } from "./copy-button";
+import { CommandBlock } from "./command-block";
 
-type ScaffoldStepListProps = {
-  steps: ScaffoldStep[];
-  className?: string;
-};
-
-export function ScaffoldStepList({ steps, className }: ScaffoldStepListProps) {
+export function ScaffoldStepList({ steps }: { steps: ScaffoldStep[] }) {
   return (
-    <ol className={cn("space-y-0", className)}>
-      {steps.map((step, index) => (
-        <li
-          key={`${step.command}-${index}`}
-          className="group flex gap-3 border-b border-white/5 py-3.5 last:border-b-0"
-        >
-          <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-300"
-            aria-hidden
-          >
-            {index + 1}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-zinc-400">{step.label}</p>
-            <div className="mt-2 flex items-center gap-2 rounded-lg border border-white/5 bg-zinc-900/80 px-2.5 py-2">
-              <code className="min-w-0 flex-1 break-all font-mono text-xs text-emerald-300/95 sm:break-normal sm:text-sm">
-                {step.command}
-              </code>
-              <CopyButton text={step.command} label="Copy step" className="shrink-0" />
-            </div>
+    <ol className="sf-stepper">
+      {steps.map(({ command, title, description }, index) => (
+        <li key={title}>
+          <span aria-hidden="true" className="sf-step-number">{String(index + 1).padStart(2, "0")}</span>
+          <div className="min-w-0">
+            <h3>{title}</h3>
+            {description && <p>{description}</p>}
+            {command && <CommandBlock command={command} compact className="mt-2.5" />}
           </div>
         </li>
       ))}

@@ -1,45 +1,61 @@
-import { Anvil } from "lucide-react";
+import { Anvil, ArrowRight, Github } from "lucide-react";
 import Link from "next/link";
+import { CLI_VERSION, LICENSE_URL, PRIMARY_INSTALL_CMD, RELEASE_NOTES_URL } from "@/data/product";
+import { CommandBlock } from "./command-block";
 import { TrackedGitHubLink } from "./tracked-github-link";
 import { TrackedNpmLink } from "./tracked-npm-link";
-import { CLI_VERSION } from "@/data/product";
-import { Reveal } from "@/components/motion/reveal";
+
+export function FinalCallToAction() {
+  return (
+    <section className="sf-cta" aria-labelledby="final-heading">
+      <div className="sf-shell sf-cta-content">
+        <div>
+          <h2 id="final-heading" className="sf-title !mt-0">Your next project starts here.</h2>
+          <p className="sf-lead">Start with the defaults or configure a scaffold for your project.</p>
+        </div>
+        <div className="min-w-0">
+          <CommandBlock command={PRIMARY_INSTALL_CMD} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/build" className="sf-action sf-action-primary">Build your command <ArrowRight size={15} aria-hidden /></Link>
+            <TrackedGitHubLink source="footer" className="sf-action"><Github size={16} aria-hidden /> GitHub</TrackedGitHubLink>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/10 px-4 py-12 sm:px-6">
-      <Reveal className="mx-auto flex max-w-6xl flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-zinc-100">
-            <Anvil className="h-5 w-5 text-emerald-400" aria-hidden />
-            <span className="font-semibold">StackForge</span>
+    <footer className="sf-footer">
+      <div className="sf-shell">
+        <div className="sf-footer-content">
+          <div>
+            <Link href="/" className="sf-brand">
+              <span className="sf-brand-mark"><Anvil size={18} aria-hidden /></span>
+              StackForge
+            </Link>
+            <p className="sf-inline-meta mt-3">create-stackforge-app v{CLI_VERSION}</p>
           </div>
-          <p className="mt-3 max-w-sm text-sm text-zinc-500">
-            MIT License · create-stackforge-app v{CLI_VERSION} · Scaffold production full-stack apps
-            with Next.js, NestJS, Prisma, Docker, and CI templates.
-          </p>
+          <nav aria-label="Footer" className="sf-footer-links">
+            <div>
+              <p>Build</p>
+              <Link href="/docs">Documentation</Link>
+              <Link href="/build">Command Builder</Link>
+              <Link href="/#cli">CLI Reference</Link>
+              <Link href="/contributing">Contributing</Link>
+            </div>
+            <div>
+              <p>Project</p>
+              <TrackedGitHubLink source="footer">GitHub</TrackedGitHubLink>
+              <TrackedNpmLink source="footer">npm package</TrackedNpmLink>
+              <TrackedGitHubLink source="footer" href={RELEASE_NOTES_URL}>Changelog</TrackedGitHubLink>
+              <TrackedGitHubLink source="footer" href={LICENSE_URL}>MIT License</TrackedGitHubLink>
+            </div>
+          </nav>
         </div>
-        <nav className="flex flex-col gap-2 text-sm" aria-label="Footer">
-          <TrackedNpmLink source="footer" className="text-zinc-400 hover:text-emerald-300">
-            npm package
-          </TrackedNpmLink>
-          <TrackedGitHubLink source="footer" className="text-zinc-400 hover:text-emerald-300">
-            Source on GitHub
-          </TrackedGitHubLink>
-          <Link href="/docs" className="text-zinc-400 hover:text-emerald-300">
-            Documentation
-          </Link>
-          <Link href="/contributing" className="text-zinc-400 hover:text-emerald-300">
-            Contributing
-          </Link>
-        </nav>
-      </Reveal>
-      <Reveal delay={0.08} className="mx-auto mt-10 max-w-6xl space-y-2 text-center text-xs">
-        <p className="text-zinc-400">© 2026 Aimen Taoussi. All rights reserved.</p>
-        <p className="text-zinc-400">
-          Generated projects require Node.js ≥18. Use corepack to enable pnpm before install.
-        </p>
-      </Reveal>
+        <div className="sf-footer-bottom"><p>© 2026 <a href="https://github.com/Aitaouss">Aimen Taoussi</a></p></div>
+      </div>
     </footer>
   );
 }

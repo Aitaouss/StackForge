@@ -15,7 +15,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const token = match[0];
     if (token.startsWith("**")) {
       parts.push(
-        <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-zinc-100">
+        <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-[var(--foreground)]">
           {token.slice(2, -2)}
         </strong>,
       );
@@ -23,7 +23,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       parts.push(
         <code
           key={`${keyPrefix}-c-${i}`}
-          className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[0.85em] text-emerald-300"
+          className="rounded bg-[var(--background)] px-1 py-0.5 font-mono text-[0.85em] text-[var(--accent-text)]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -40,7 +40,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300"
+              className="sf-link"
             >
               {label}
             </a>
@@ -48,7 +48,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
             <Link
               key={`${keyPrefix}-l-${i}`}
               href={href}
-              className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300"
+              className="sf-link"
             >
               {label}
             </Link>
@@ -76,7 +76,9 @@ export function RenderBotMessage({ content }: { content: string }) {
       nodes.push(
         <pre
           key={`code-${index}`}
-          className="my-2 overflow-x-auto rounded-lg border border-white/10 bg-zinc-950 p-3 font-mono text-xs text-emerald-200/90"
+          className="sf-code-preview sf-panel myscroll my-2"
+          tabIndex={0}
+          aria-label="Code example"
         >
           <code>{segment.trim()}</code>
         </pre>,
@@ -92,7 +94,7 @@ export function RenderBotMessage({ content }: { content: string }) {
       nodes.push(
         <ul key={`ul-${index}-${nodes.length}`} className="my-2 list-disc space-y-1 pl-4 text-sm">
           {listBuffer.map((item, idx) => (
-            <li key={idx} className="text-zinc-300">
+            <li key={idx} className="text-[var(--secondary)]">
               {renderInline(item, `li-${index}-${idx}`)}
             </li>
           ))}
@@ -110,7 +112,7 @@ export function RenderBotMessage({ content }: { content: string }) {
       flushList();
       if (!trimmed) return;
       nodes.push(
-        <p key={`p-${index}-${li}`} className="text-sm leading-relaxed text-zinc-300">
+        <p key={`p-${index}-${li}`} className="text-sm leading-relaxed text-[var(--secondary)]">
           {renderInline(line, `p-${index}-${li}`)}
         </p>,
       );

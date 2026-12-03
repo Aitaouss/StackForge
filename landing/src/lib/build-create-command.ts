@@ -22,17 +22,25 @@ export const YES_MODE_DEFAULTS = {
   install: true,
 };
 
-function sanitizeProjectName(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "my-app";
-  return trimmed.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "") || "my-app";
+export function normalizeProjectName(name: string): string {
+  return name.trim().toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-_.]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_.]+|[-_.]+$/g, "");
+}
+
+export function quoteShellArgument(value: string): string {
+  if (value.startsWith("~/")) return "~/" + quoteShellArgument(value.slice(2));
+  if (/^[a-zA-Z0-9_./-]+$/.test(value)) return value;
+  return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
 export function buildCreateCommand(
   options: CreateCommandOptions,
   cliVersion: string,
 ): string {
-  const projectName = sanitizeProjectName(options.projectName);
+  const projectName = normalizeProjectName(options.projectName) || BUILDER_DEFAULTS.projectName;
   const packageSpec = options.pinVersion
     ? `create-stackforge-app@${cliVersion}`
     : "create-stackforge-app@latest";
@@ -60,72 +68,20 @@ export function buildCreateCommand(
 
   const cwd = options.cwd.trim();
   if (cwd) {
-    parts.push("-c", cwd);
+    parts.push("-c", quoteShellArgument(cwd));
   }
 
   return parts.join(" ");
 }
 
-/** Display tokens that wrap as units (keeps e.g. `my-app -y` on one line). */
-export function buildCreateCommandParts(
-  options: CreateCommandOptions,
-  cliVersion: string,
-): string[] {
-  const projectName = sanitizeProjectName(options.projectName);
-  const packageSpec = options.pinVersion
-    ? `create-stackforge-app@${cliVersion}`
-    : "create-stackforge-app@latest";
-  const prefix = options.runner === "npx" ? "npx" : "pnpm dlx";
-  const display: string[] = [`${prefix} ${packageSpec}`];
-
-  if (!options.skipPrompts) {
-    display.push(projectName);
-    return display;
-  }
-
-  const flagParts: string[] = ["-y"];
-
-  if (options.preset !== YES_MODE_DEFAULTS.preset) {
-    flagParts.push("-p", options.preset);
-  }
-  if (options.database !== YES_MODE_DEFAULTS.database) {
-    flagParts.push("-d", options.database);
-  }
-  if (options.docker !== YES_MODE_DEFAULTS.docker) {
-    flagParts.push(options.docker ? "--docker" : "--no-docker");
-  }
-  if (options.install !== YES_MODE_DEFAULTS.install) {
-    flagParts.push(options.install ? "--install" : "--no-install");
-  }
-
-  const cwd = options.cwd.trim();
-  if (cwd) {
-    flagParts.push("-c", cwd);
-  }
-
-  display.push(`${projectName} ${flagParts.join(" ")}`);
-  return display;
-}
-
-export const BUILDER_DEFAULTS = {
-  runner: "npx" as Runner,
+export const BUILDER_DEFAULTS: CreateCommandOptions = {
+  runner: "npx",
   pinVersion: true,
   projectName: "my-app",
-  scaffoldMode: "flags" as const,
+  skipPrompts: true,
   preset: YES_MODE_DEFAULTS.preset,
   database: YES_MODE_DEFAULTS.database,
   docker: YES_MODE_DEFAULTS.docker,
   install: YES_MODE_DEFAULTS.install,
   cwd: "",
 };
-
-export function presetSummary(preset: Preset): string {
-  switch (preset) {
-    case "api":
-      return "NestJS API only — no apps/web";
-    case "minimal":
-      return "Web + API with a lighter dashboard";
-    default:
-      return "Full dashboard, auth UI, and user admin";
-  }
-}
