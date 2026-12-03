@@ -5,8 +5,6 @@
   <img src="landing/public/brand/wordmark-light.png" alt="StackForge logo" width="300">
 </picture>
 
-# StackForge
-
 ### Ship full-stack apps in seconds, not weekends.
 
 An opinionated CLI for generating typed, production-ready pnpm monorepos with Next.js, NestJS, Prisma, shared Zod contracts, authentication, Docker, testing, and CI already connected.
