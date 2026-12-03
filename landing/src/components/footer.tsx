@@ -1,6 +1,11 @@
 import { ArrowRight, Github } from "lucide-react";
 import Link from "next/link";
-import { CLI_VERSION, LICENSE_URL, PRIMARY_INSTALL_CMD, RELEASE_NOTES_URL } from "@/data/product";
+import {
+  CLI_VERSION,
+  LICENSE_URL,
+  PRIMARY_INSTALL_CMD,
+  RELEASE_NOTES_URL,
+} from "@/data/product";
 import { BrandLogo } from "./brand-logo";
 import { CommandBlock } from "./command-block";
 import { TrackedGitHubLink } from "./tracked-github-link";
@@ -11,14 +16,22 @@ export function FinalCallToAction() {
     <section className="sf-cta" aria-labelledby="final-heading">
       <div className="sf-shell sf-cta-content">
         <div>
-          <h2 id="final-heading" className="sf-title !mt-0">Your next project starts here.</h2>
-          <p className="sf-lead">Start with the defaults or configure a scaffold for your project.</p>
+          <h2 id="final-heading" className="sf-title !mt-0">
+            Your next project starts here.
+          </h2>
+          <p className="sf-lead">
+            Start with the defaults or configure a scaffold for your project.
+          </p>
         </div>
         <div className="min-w-0">
-          <CommandBlock command={PRIMARY_INSTALL_CMD} />
+          <CommandBlock command={PRIMARY_INSTALL_CMD} trackingSource="footer" />{" "}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/build" className="sf-action sf-action-primary">Build your command <ArrowRight size={15} aria-hidden /></Link>
-            <TrackedGitHubLink source="footer" className="sf-action"><Github size={16} aria-hidden /> GitHub</TrackedGitHubLink>
+            <Link href="/build" className="sf-action sf-action-primary">
+              Build your command <ArrowRight size={15} aria-hidden />
+            </Link>
+            <TrackedGitHubLink source="footer" className="sf-action">
+              <Github size={16} aria-hidden /> GitHub
+            </TrackedGitHubLink>
           </div>
         </div>
       </div>
@@ -35,7 +48,9 @@ export function Footer() {
             <Link href="/" className="sf-brand">
               <BrandLogo />
             </Link>
-            <p className="sf-inline-meta mt-3">create-stackforge-app v{CLI_VERSION}</p>
+            <p className="sf-inline-meta mt-3">
+              create-stackforge-app v{CLI_VERSION}
+            </p>
           </div>
           <nav aria-label="Footer" className="sf-footer-links">
             <div>
@@ -49,12 +64,20 @@ export function Footer() {
               <p>Project</p>
               <TrackedGitHubLink source="footer">GitHub</TrackedGitHubLink>
               <TrackedNpmLink source="footer">npm package</TrackedNpmLink>
-              <TrackedGitHubLink source="footer" href={RELEASE_NOTES_URL}>Changelog</TrackedGitHubLink>
-              <TrackedGitHubLink source="footer" href={LICENSE_URL}>MIT License</TrackedGitHubLink>
+              <TrackedGitHubLink source="footer" href={RELEASE_NOTES_URL}>
+                Changelog
+              </TrackedGitHubLink>
+              <TrackedGitHubLink source="footer" href={LICENSE_URL}>
+                MIT License
+              </TrackedGitHubLink>
             </div>
           </nav>
         </div>
-        <div className="sf-footer-bottom"><p>© 2026 <a href="https://github.com/Aitaouss">Aimen Taoussi</a></p></div>
+        <div className="sf-footer-bottom">
+          <p>
+            © 2026 <a href="https://github.com/Aitaouss">Aimen Taoussi</a>
+          </p>
+        </div>
       </div>
     </footer>
   );
