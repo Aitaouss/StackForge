@@ -7,9 +7,10 @@ import { Hero } from "@/components/hero";
 import { UsageDocs } from "@/components/usage-docs";
 import { fetchNpmWeeklyDownloads } from "@/lib/npm-downloads";
 import { JsonLd } from "@/components/json-ld";
-import { pageMetadata, publicPages, siteUrl } from "@/lib/seo";
+import { pageMetadata, publicPages, siteName, siteUrl } from "@/lib/seo";
 
 export const metadata = pageMetadata("/");
+const homepageUrl = new URL("/", siteUrl).href;
 
 export default async function HomePage() {
   const npmStats = await fetchNpmWeeklyDownloads();
@@ -21,14 +22,24 @@ export default async function HomePage() {
         data={{
           "@context": "https://schema.org",
           "@graph": [
-            { "@type": "WebSite", name: "StackForge", url: new URL("/", siteUrl).href },
+            {
+              "@type": "WebSite",
+              name: siteName,
+              alternateName: ["StackForge CLI", "create-stackforge-app"],
+              url: homepageUrl,
+            },
             {
               "@type": "SoftwareSourceCode",
               name: "create-stackforge-app",
               description: publicPages["/"].description,
               codeRepository: "https://github.com/Aitaouss/StackForge",
               programmingLanguage: "TypeScript",
-              url: new URL("/", siteUrl).href,
+              url: homepageUrl,
+              author: {
+                "@type": "Person",
+                name: "Aimen Taoussi",
+                url: "https://github.com/Aitaouss",
+              },
             },
           ],
         }}
