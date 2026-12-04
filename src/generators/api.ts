@@ -30,6 +30,12 @@ async function copyPrismaMigrations(
     path.join(migrationsDir, "migration_lock.toml"),
   );
 
+  const rolesMigration = path.join('20250320000000_user_roles', 'migration.sql');
+  await fs.copy(
+    path.join(templateDir, 'prisma', 'migrations', rolesMigration),
+    path.join(migrationsDir, rolesMigration),
+  );
+
   await fs.copy(
     path.join(
       templateDir,
@@ -211,6 +217,8 @@ export async function generateApi(config: ProjectConfig): Promise<void> {
 
   if (features.userAdmin) {
     files.push(
+      { template: "src/auth/roles.guard.ts.ejs", output: path.join(apiRoot, "src/auth/roles.guard.ts") },
+      { template: "scripts/create-admin.cjs.ejs", output: path.join(apiRoot, "scripts/create-admin.cjs") },
       {
         template: "src/users/users.module.ts.ejs",
         output: path.join(apiRoot, "src", "users", "users.module.ts"),

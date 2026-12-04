@@ -6,7 +6,9 @@ import {
   userSchema,
 } from './users';
 
-export const authUserSchema = userPublicSchema;
+export const userRoleSchema = z.enum(['USER', 'ADMIN']);
+export type UserRole = z.infer<typeof userRoleSchema>;
+export const authUserSchema = userPublicSchema.extend({ role: userRoleSchema });
 
 export type AuthUser = z.infer<typeof authUserSchema>;
 

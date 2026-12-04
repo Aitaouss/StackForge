@@ -11,16 +11,12 @@ export type ResourceNaming = {
   table: string;
 };
 
-export type PlannedFileChange = {
-  action: "CREATE" | "MODIFY";
-  path: string;
-};
-
 export type GeneratedResourceRecord = {
   name: string;
   plural: string;
   addedAt: string;
   stackforgeVersion: string;
+  ui?: { path: string };
 };
 
 export type GenerateResourceContext = {
@@ -31,4 +27,5 @@ export type GenerateResourceContext = {
   naming: ResourceNaming;
   fields: ResourceField[];
   dryRun: boolean;
+  withUi?: boolean;
 };

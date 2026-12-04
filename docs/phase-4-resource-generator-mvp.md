@@ -301,3 +301,190 @@ Default recommendations: **schema only + smoke runs db:setup**; **unit + existin
 - [ADR-001-api-contracts.md](./ADR-001-api-contracts.md)
 - [Phases-stack-forge.md §4.1](../Phases-stack-forge.md)
 - Templates reference: `templates/api/src/users/`, `templates/packages/contracts/src/users.ts.ejs`
+
+## Frontend CRUD Phase 2
+
+`stackforge g resource product --field name:string:required --with-ui` runs
+read-only compatibility checks for schema-v2 Dashboard and Minimal projects.
+A compatible project still exits with an explicit UI-unavailable error in this
+phase. API-only projects are rejected. Omitting the flag keeps backend generation
+and dry runs unchanged.
+
+The opt-in contract renderer defines `productWireRecordSchema` and its inferred
+`ProductWireRecord` type. Resource responses carry Prisma Decimal values as
+strings and timestamps as UTC ISO strings. Requests still accept JavaScript
+numbers for decimal fields, and legacy backend schemas keep their existing
+exports and behavior. A wire schema validates and retains the decimal text,
+including scientific notation.
+
+Numeric write precision is limited by JavaScript's IEEE 754 number
+representation before Prisma or the database sees the value. SQLite's DECIMAL
+column has NUMERIC affinity and can store numeric values as integers or
+binary floating-point values. PostgreSQL's generated numeric column applies the
+Prisma migration's precision and scale, so it can round to the stored scale or
+reject overflow. The HTTP smoke uses exactly representable fractions to test the
+wire format independently of provider rounding. Future frontend forms should
+reject lossy conversion of typed decimal text before sending a numeric request.
+
+Run `npm run build`, then `node --test scripts/test-resource-preflight.mjs` and
+`node scripts/smoke-generate-resource.mjs sqlite` with pnpm available on PATH.
+Run the same resource smoke with `postgresql` and
+`STACKFORGE_SMOKE_DATABASE_URL` pointing at a disposable test database with
+permissions to create schemas and Prisma shadow databases. Each run chooses its
+own schema. The smoke checks real authenticated CRUD and validation responses.
+
+Phase 2 preflight recognizes scaffold integration points and rejects ambiguous
+navigation and route structures. Before any frontend writes, the combined
+planner needs to verify the exact destinations, symlink and case-equivalent
+paths, component exports, navigation patches and shared symbol collisions.
+Locking, journaling and recovery belong to the safe-write phase.
+
+## Frontend CRUD Phase 3
+
+Backend dry runs now render and validate the same file changes used for a real
+generation. Each operation has a project-relative path, proposed bytes and a
+SHA-256 hash. Edits also retain exact original bytes, their hash, permission
+bits, and file identity. Dry runs leave the project tree untouched, including
+any existing lock or journal. They keep the familiar CREATE and MODIFY output.
+
+The combined planner checks authenticated dashboard routes, resource components,
+hooks and service destinations. It can render missing Table and Skeleton
+templates and patch the stock dashboard header in memory. The desktop nav uses
+the existing list, and the account dropdown exposes resource links on mobile.
+The CLI still stops for `--with-ui` in this phase. Combined writes and the
+optional schema-v2 `ui.path` field are exercised with isolated test renderers.
+
+Resource writes use these private project paths:
+
+- `.stackforge-resource-lock/` coordinates StackForge writers. An existing lock
+  always blocks writes. Its status is advisory because processes can reuse
+  PIDs and hostnames can overlap.
+- `.stackforge-resource-transaction/` contains a versioned journal and staged
+  files. Original source bytes and hashes are local and private. The writer
+  records intent before a target change and writes `stackforge.json` last.
+  On caught failure or a later write attempt after interruption, it checks
+  hashes and file identity before removing generated files or restoring edits.
+  A committed journal permits cleanup while retaining the generated resource.
+
+If a lock remains after interruption, first verify that no StackForge writer is
+active on any host using the workspace. Move the lock directory aside and leave
+the transaction journal in place, then rerun the original command. If recovery
+reports an ambiguous state, preserve the journal and review the named files
+before retrying. An interruption during final cleanup can leave a committed
+resource in place, so the rerun may report that the resource already exists.
+Keep lock, journal and temporary paths out of version control.
+
+The writer coordinates cooperating StackForge processes. It checks canonical
+paths, file states and ownership before applying or undoing changes. A process
+that can swap files or parents between a check and an operation can still race
+those checks. A crash between directory creation and recorded identity can
+require manual review. Recovery targets ordinary process interruption on a
+local filesystem with hard links and atomic same-directory rename. Power-loss
+durability, cross-device writes, and atomic visibility of the full file set are
+outside these guarantees. Edits preserve bytes and regular permission bits.
+
+The PostgreSQL resource HTTP smoke remains a release gate. Phase 3 local
+verification found no PostgreSQL service and Docker was stopped. The CI
+PostgreSQL smoke configuration remains available for verification.
+
+## Frontend CRUD Phase 4
+
+Generate a resource with an authenticated dashboard UI in a Dashboard or Minimal
+project:
+
+```sh
+pnpm exec stackforge g resource product \
+  --field name:string:required \
+  --field quantity:int:required \
+  --field score:float:required \
+  --field price:decimal:required \
+  --with-ui
+```
+
+Add `--dry-run` to preview the backend and frontend files, navigation, any
+missing Table or Skeleton primitives, and the manifest. The CLI prints migration,
+contracts build, and development commands after generation. Run those commands
+from your project root. Generating files leaves your database untouched.
+
+The generated screen uses the project's authenticated dashboard, Axios client,
+TanStack Query provider, theme, and existing components. Query keys include the
+current user ID. The backend access policy allows authenticated users to share
+the same records. Resources generated previously as backend-only stay that way.
+
+The form preserves string input exactly. Numeric controls retain editable text
+until submission. Int fields must be whole signed 32-bit values. Float fields
+must convert to finite JavaScript numbers. Decimal fields accept standard
+decimal and scientific notation. The form compares normalized significant
+digits and base-10 exponent before and after conversion to the JavaScript
+number's shortest decimal representation. It treats equivalent spellings,
+trailing zeroes, and signed zero as the same value and rejects overflow,
+underflow to zero, and changes that lose significant digits. Decimal reads stay
+strings, and an unchanged decimal is omitted from PATCH even when its value
+exceeds the precision of a JavaScript number. The database can still round
+numeric writes according to provider storage rules.
+
+The PostgreSQL resource HTTP smoke remains a release gate. Phase 4 verified
+SQLite locally. PostgreSQL had no configured local endpoint and Docker was
+stopped.
+
+## Phase 5 integration commands
+
+Use Node 22 or newer for the browser harness, pnpm, and an installed Chromium
+or Chrome binary. Ports 3001 and 3002 must be free. The package harness creates
+temporary projects from the published v1.6.0 package, installs the candidate
+tarball into each project, and starts their built frontend and API. It uses
+fresh disposable databases and does not start Docker. Screenshots go to
+`STACKFORGE_SCREENSHOTS` or the temporary directory's
+`stackforge-resource-screenshots` folder.
+
+```sh
+npm run build
+node --test scripts/test-resource-preflight.mjs scripts/test-resource-planning.mjs scripts/test-resource-safe-write.mjs
+node scripts/smoke-generate-resource.mjs sqlite dashboard
+node scripts/smoke-generate-resource.mjs sqlite minimal
+mkdir -p /tmp/stackforge-candidate /tmp/stackforge-published
+npm pack --ignore-scripts --pack-destination /tmp/stackforge-candidate
+npm pack create-stackforge-app@1.6.0 --ignore-scripts --pack-destination /tmp/stackforge-published
+CHROME_BIN="/path/to/chromium" node scripts/smoke-resource-package.mjs \
+  /tmp/stackforge-candidate/create-stackforge-app-1.6.0.tgz \
+  /tmp/stackforge-published/create-stackforge-app-1.6.0.tgz sqlite
+```
+
+For PostgreSQL, configure `STACKFORGE_SMOKE_DATABASE_URL` for a **disposable test
+database** that permits schema and shadow database creation. Run both HTTP
+commands above with `postgresql` in place of `sqlite`, and likewise pass
+`postgresql` to the package harness. These tests use isolated schemas and may
+leave test schemas in the disposable database. Actual PostgreSQL HTTP and
+browser checks must pass before release.
+
+The HTTP smoke seeds a decimal through Prisma, reads the persisted result over
+HTTP, then proves an unrelated numeric PATCH retains that value. SQLite may
+round the stored seed. The PostgreSQL smoke expects the chosen seed to round-trip
+exactly. The browser suite separately substitutes a high-precision detail
+response to prove the user's unrelated edit leaves the decimal key out of the
+real PATCH. Each check addresses a different part of the decimal lifecycle.
+
+Resources share records across authenticated users. The frontend uses user-scoped
+query keys and rejects a response associated with superseded browser credentials.
+A stale resource 401 is handled by the active resource session, which protects
+a newer login from the scaffold's global 401 cleanup. Database writes still
+follow the existing authenticated API policy.
+
+### PostgreSQL fixtures and browser coverage
+
+Set `STACKFORGE_HTTP_FIXTURES` to a separate output path for each HTTP smoke
+run to retain observed resource request and response bodies. The fixture export
+omits authentication endpoints and request headers.
+
+On PostgreSQL, the packaged browser test seeds a high-precision decimal through
+Prisma and checks the actual API value, displayed value, and edit input. It then
+checks that the browser omits the unchanged decimal from a real PATCH and that
+the stored value survives. The HTTP smoke also checks the PostgreSQL scale
+boundary and the scientific-notation wire representation at maximum precision.
+The SQLite browser run uses a controlled detail response for the high-precision
+form check because SQLite may round the seed.
+
+The browser harness checks a wrong-password attempt before the first successful
+login, including the protected-route redirect and the API's unauthenticated
+response. Firefox and Safari need compatible browser automation to run a
+separate matrix.

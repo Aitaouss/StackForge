@@ -1,0 +1,63 @@
+const { Writable } = require('node:stream');
+const { createInterface } = require('node:readline/promises');
+const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcryptjs');
+const { createUserInputSchema } = require('<%= scope %>/contracts');
+
+async function main() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    console.error('Run admin:create from an interactive terminal connected to the intended database.');
+    process.exitCode = 1;
+    return;
+  }
+
+  let masked = false;
+  const output = new Writable({
+    write(chunk, encoding, done) {
+      if (!masked) process.stdout.write(chunk, encoding);
+      done();
+    },
+  });
+  const input = createInterface({ input: process.stdin, output, terminal: true });
+  const cancelled = new AbortController();
+  input.once('SIGINT', () => cancelled.abort());
+  input.once('close', () => cancelled.abort());
+  const options = { signal: cancelled.signal };
+  const db = new PrismaClient();
+  try {
+    const name = (await input.question('Administrator name: ', options)).trim();
+    const email = (await input.question('Administrator email: ', options)).trim();
+    process.stdout.write('Administrator password (hidden): ');
+    masked = true;
+    const password = await input.question('', options);
+    process.stdout.write('\n');
+    input.close();
+    const parsed = createUserInputSchema.safeParse({ name, email, password });
+    if (!parsed.success) {
+      console.error('Enter a name, valid email, and a password of at least six characters.');
+      process.exitCode = 1;
+      return;
+    }
+    await db.user.create({
+      data: { name, email, password: await bcrypt.hash(password, 10), role: 'ADMIN' },
+      select: { id: true },
+    });
+    console.log('Administrator created.');
+  } catch (error) {
+    const message = error.code === 'P2002'
+      ? 'Email already exists. Use a different email to create a new administrator.'
+      : cancelled.signal.aborted && error.name === 'AbortError'
+        ? 'Administrator creation cancelled.'
+        : 'Administrator creation failed. Check DATABASE_URL and apply the API migrations.';
+    console.error(message);
+    process.exitCode = 1;
+  } finally {
+    input.close();
+    await db.$disconnect();
+  }
+}
+
+main().catch(() => {
+  console.error('Administrator provisioning could not finish. Check the configured database.');
+  process.exitCode = 1;
+});

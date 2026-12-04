@@ -1,10 +1,11 @@
 import fs from 'fs-extra';
 import path from 'path';
-import { readManifest, resolveAppPath } from '../manifest.js';
+import type { StackforgeManifestV2 } from '../manifest.js';
 import { getStackforgeVersion } from '../utils/stackforge-version.js';
 import { info, success } from '../utils/logger.js';
+import { patchContractsBarrel } from './codegen/contracts-barrel.js';
 import { renderContractsFile } from './codegen/contracts.js';
-import { appendPrismaModel, renderPrismaModelBlock } from './codegen/prisma.js';
+import { renderPrismaModelBlock } from './codegen/prisma.js';
 import {
   renderController,
   renderCreateDto,
@@ -15,118 +16,45 @@ import {
 } from './codegen/nest.js';
 import { resolveFields } from './fields.js';
 import { resourceNaming, validateResourceName } from './naming.js';
-import { buildResourcePlan } from './plan.js';
-import type { GeneratedResourceRecord, GenerateResourceContext, PlannedFileChange } from './types.js';
-
-async function readPackageScope(apiRoot: string): Promise<string> {
-  const pkgPath = path.join(apiRoot, 'package.json');
-  const pkg = (await fs.readJson(pkgPath)) as { name?: string };
-  if (typeof pkg.name === 'string' && pkg.name.includes('/')) {
-    return pkg.name.split('/')[0];
-  }
-  throw new Error(`Could not read npm scope from ${pkgPath}`);
-}
-
-function assertManifestV2(manifest: Awaited<ReturnType<typeof readManifest>>): void {
-  if (manifest.schemaVersion !== 2) {
-    throw new Error(`stackforge g resource requires stackforge.json schemaVersion 2.`);
-  }
-}
-
-async function assertNoCollision(
-  projectRoot: string,
-  apiRoot: string,
-  contractsRoot: string,
-  naming: ReturnType<typeof resourceNaming>,
-  plan: PlannedFileChange[],
-): Promise<void> {
-  const manifestPath = path.join(projectRoot, 'stackforge.json');
-  const raw = await fs.readJson(manifestPath);
-  const existing = (raw.generatedResources ?? []) as GeneratedResourceRecord[];
-  if (existing.some((r) => r.name === naming.singular)) {
-    throw new Error(`Resource "${naming.singular}" is already registered in stackforge.json.`);
-  }
-
-  const moduleDir = path.join(apiRoot, 'src', naming.plural);
-  if (await fs.pathExists(moduleDir)) {
-    throw new Error(`API module directory already exists: ${naming.plural}/`);
-  }
-
-  const contractsFile = path.join(contractsRoot, 'src', `${naming.plural}.ts`);
-  if (await fs.pathExists(contractsFile)) {
-    throw new Error(
-      `Contracts file already exists: packages/contracts/src/${naming.plural}.ts`,
-    );
-  }
-
-  for (const step of plan) {
-    if (step.action !== 'CREATE') {
-      continue;
-    }
-    const absolute = path.join(projectRoot, step.path);
-    if (await fs.pathExists(absolute)) {
-      throw new Error(`Refusing to overwrite existing file: ${step.path}`);
-    }
-  }
-
-  const schemaPath = path.join(apiRoot, 'prisma', 'schema.prisma');
-  const schema = await fs.readFile(schemaPath, 'utf-8');
-  if (schema.includes(`model ${naming.pascal} `) || schema.includes(`model ${naming.pascal}\n`)) {
-    throw new Error(`Prisma model ${naming.pascal} already exists in schema.prisma.`);
-  }
-}
+import { hash, materializePlan, relativePath, validateCreate, validateDestinations } from './plan.js';
+import type { FileChange, ReadPrecondition } from './plan.js';
+import { frontendChanges } from './frontend-plan.js';
+import { inspectPath, pathParts, readProjectFile } from './paths.js';
+import { withResourceLock } from './safe-write.js';
+import { preflightResourceUi } from './preflight-ui.js';
+import type { GeneratedResourceRecord, GenerateResourceContext } from './types.js';
 
 function patchAppModule(content: string, ctx: GenerateResourceContext): string {
   const { naming } = ctx;
   const importLine = `import { ${naming.pascal}Module } from './${naming.plural}/${naming.plural}.module';`;
-  if (content.includes(`${naming.pascal}Module`)) {
-    return content;
+  if (new RegExp(`\\b${naming.pascal}Module\\b`).test(content)) {
+    throw new Error(`API module ${naming.pascal}Module already referenced in app.module.ts.`);
   }
 
-  if (!content.includes("import { AuthModule } from './auth/auth.module';")) {
-    throw new Error(
-      'Could not patch app.module.ts: expected AuthModule import from the StackForge API template.',
-    );
+  const authImport = /^import \{ AuthModule \} from '\.\/auth\/auth\.module';$/gm;
+  const imports = [...content.matchAll(/^[ \t]*imports:\s*\[/gm)];
+  const moduleStart = content.indexOf('@Module({');
+  const anchor = imports[0]?.index ?? -1;
+  const end = content.indexOf('\n  ],', anchor);
+  if ([...content.matchAll(authImport)].length !== 1 || imports.length !== 1 ||
+      moduleStart < 0 || anchor < moduleStart || end < anchor) {
+    throw new Error('Could not patch app.module.ts: expected a unique AuthModule import and Nest imports array.');
   }
-
-  let next = content;
-  if (!next.includes(importLine)) {
-    next = next.replace(
-      /import { AuthModule } from '\.\/auth\/auth\.module';/,
-      `$&\n${importLine}`,
-    );
+  const block = content.slice(anchor, end);
+  const registration = /^    UsersModule,$/m.test(block) ? /^    UsersModule,$/gm : /^    AuthModule,$/gm;
+  if ([...block.matchAll(registration)].length !== 1) {
+    throw new Error('Could not patch app.module.ts: expected unique UsersModule or AuthModule registration.');
   }
-
-  if (!next.includes(`${naming.pascal}Module,`)) {
-    if (next.includes('UsersModule,')) {
-      next = next.replace(/(UsersModule,\n)/, `$1    ${naming.pascal}Module,\n`);
-    } else if (next.includes('AuthModule,')) {
-      next = next.replace(/(AuthModule,\n)/, `$1    ${naming.pascal}Module,\n`);
-    } else {
-      throw new Error(
-        'Could not patch app.module.ts: expected UsersModule or AuthModule in imports array.',
-      );
-    }
-  }
-
-  if (!next.includes(importLine) || !next.includes(`${naming.pascal}Module,`)) {
-    throw new Error(`Failed to register ${naming.pascal}Module in app.module.ts.`);
-  }
-
+  const patched = block.replace(registration, (line) => `${line}\n    ${naming.pascal}Module,`);
+  const next = (content.slice(0, anchor) + patched + content.slice(end))
+    .replace(authImport, (line) => `${line}\n${importLine}`);
   return next;
-}
-
-function patchContractsIndex(content: string, plural: string): string {
-  const exportLine = `export * from './${plural}';`;
-  if (content.includes(exportLine)) {
-    return content;
-  }
-  return `${content.trimEnd()}\n${exportLine}\n`;
 }
 
 function patchManifest(
   raw: Record<string, unknown>,
   naming: ReturnType<typeof resourceNaming>,
+  ui?: { path: string },
 ): Record<string, unknown> {
   const list = (raw.generatedResources ?? []) as GeneratedResourceRecord[];
   const entry: GeneratedResourceRecord = {
@@ -134,6 +62,7 @@ function patchManifest(
     plural: naming.plural,
     addedAt: new Date().toISOString().slice(0, 10),
     stackforgeVersion: getStackforgeVersion(),
+    ...(ui ? { ui } : {}),
   };
   return {
     ...raw,
@@ -141,124 +70,51 @@ function patchManifest(
   };
 }
 
-type PendingWrite = {
-  absolute: string;
-  content: string;
-  kind: 'create' | 'modify';
-  previous?: string;
-};
-
-async function applyPendingWrites(
-  writes: PendingWrite[],
-  resourceModuleDir: string,
-): Promise<void> {
-  const applied: PendingWrite[] = [];
-  try {
-    for (const write of writes) {
-      if (write.kind === 'create') {
-        await fs.ensureDir(path.dirname(write.absolute));
-      }
-      applied.push(write);
-      await fs.writeFile(write.absolute, write.content, 'utf-8');
+function patchSchema(schema: string, ctx: GenerateResourceContext): string {
+  const { pascal, table } = ctx.naming;
+  const uncommented = schema.replace(/("(?:[^"\\]|\\.)*")|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g,
+    (_match, quoted: string | undefined) => quoted ?? '');
+  for (const model of uncommented.matchAll(/\b(?:model|view)\s+(\w+)\s*\{((?:"(?:[^"\\]|\\.)*"|[^"}])*)\}/g)) {
+    if (model[1].toLowerCase() === pascal.toLowerCase()) {
+      throw new Error(`Prisma model ${pascal} already exists in schema.prisma.`);
     }
-  } catch (err) {
-    for (const write of [...applied].reverse()) {
-      try {
-        if (write.kind === 'create') {
-          await fs.remove(write.absolute);
-        } else if (write.previous !== undefined) {
-          await fs.writeFile(write.absolute, write.previous, 'utf-8');
-        }
-      } catch {
-        // best-effort rollback
-      }
+    const mapped = model[2].match(/@@map\s*\(\s*("(?:[^"\\]|\\.)*")\s*\)/);
+    if ((mapped ? JSON.parse(mapped[1]) : model[1]).toLowerCase() === table.toLowerCase()) {
+      throw new Error(`Prisma table ${table} already exists in schema.prisma.`);
     }
-    await fs.remove(resourceModuleDir).catch(() => {});
-    throw err;
   }
+  return `${schema.trimEnd()}\n\n${renderPrismaModelBlock(ctx)}\n`;
 }
 
-async function buildPendingWrites(ctx: GenerateResourceContext): Promise<PendingWrite[]> {
+function backendChanges(ctx: GenerateResourceContext, reads: ReadPrecondition[]): FileChange[] {
   const { projectRoot, apiRoot, contractsRoot, naming } = ctx;
-  const apiSrc = path.join(apiRoot, 'src');
-  const resourceDir = path.join(apiSrc, naming.plural);
-
-  const schemaPath = path.join(apiRoot, 'prisma', 'schema.prisma');
-  const appModulePath = path.join(apiSrc, 'app.module.ts');
-  const indexPath = path.join(contractsRoot, 'src', 'index.ts');
-  const manifestPath = path.join(projectRoot, 'stackforge.json');
-
-  const schemaBefore = await fs.readFile(schemaPath, 'utf-8');
-  const appModuleBefore = await fs.readFile(appModulePath, 'utf-8');
-  const indexBefore = await fs.readFile(indexPath, 'utf-8');
-  const manifestBefore = await fs.readJson(manifestPath);
-  const manifestBeforeText = JSON.stringify(manifestBefore, null, 2) + '\n';
-
-  const schemaAfter = appendPrismaModel(schemaBefore, renderPrismaModelBlock(ctx));
-  const appModuleAfter = patchAppModule(appModuleBefore, ctx);
-  const indexAfter = patchContractsIndex(indexBefore, naming.plural);
-  const manifestAfter = patchManifest(manifestBefore as Record<string, unknown>, naming);
-  const manifestAfterText = JSON.stringify(manifestAfter, null, 2) + '\n';
-
+  const src = relativePath(projectRoot, path.join(apiRoot, 'src'));
+  const resource = `${src}/${naming.plural}`;
+  const contracts = relativePath(projectRoot, path.join(contractsRoot, 'src'));
+  const generated = renderContractsFile(ctx);
+  const barrel = `${contracts}/index.ts`;
   return [
+    { path: `${resource}/${naming.plural}.module.ts`, content: renderModule(ctx) },
+    { path: `${resource}/${naming.plural}.controller.ts`, content: renderController(ctx) },
+    { path: `${resource}/${naming.plural}.service.ts`, content: renderService(ctx) },
+    { path: `${resource}/dto/create-${naming.singular}.dto.ts`, content: renderCreateDto(ctx) },
+    { path: `${resource}/dto/update-${naming.singular}.dto.ts`, content: renderUpdateDto(ctx) },
+    { path: `${resource}/${naming.plural}.service.spec.ts`, content: renderServiceSpec(ctx) },
+    { path: `${contracts}/${naming.plural}.ts`, content: generated },
+    { path: relativePath(projectRoot, path.join(apiRoot, 'prisma/schema.prisma')), content: (bytes) => patchSchema(bytes.toString(), ctx) },
+    { path: `${src}/app.module.ts`, content: (bytes) => patchAppModule(bytes.toString(), ctx) },
     {
-      absolute: path.join(resourceDir, `${naming.plural}.module.ts`),
-      content: renderModule(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(resourceDir, `${naming.plural}.controller.ts`),
-      content: renderController(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(resourceDir, `${naming.plural}.service.ts`),
-      content: renderService(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(resourceDir, 'dto', `create-${naming.singular}.dto.ts`),
-      content: renderCreateDto(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(resourceDir, 'dto', `update-${naming.singular}.dto.ts`),
-      content: renderUpdateDto(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(resourceDir, `${naming.plural}.service.spec.ts`),
-      content: renderServiceSpec(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: path.join(contractsRoot, 'src', `${naming.plural}.ts`),
-      content: renderContractsFile(ctx),
-      kind: 'create',
-    },
-    {
-      absolute: schemaPath,
-      content: schemaAfter,
-      kind: 'modify',
-      previous: schemaBefore,
-    },
-    {
-      absolute: appModulePath,
-      content: appModuleAfter,
-      kind: 'modify',
-      previous: appModuleBefore,
-    },
-    {
-      absolute: indexPath,
-      content: indexAfter,
-      kind: 'modify',
-      previous: indexBefore,
-    },
-    {
-      absolute: manifestPath,
-      content: manifestAfterText,
-      kind: 'modify',
-      previous: manifestBeforeText,
+      path: barrel,
+      content: (bytes) => patchContractsBarrel(bytes.toString(), barrel, naming.plural, generated, async (modulePath) => {
+        const candidates = modulePath.endsWith('.ts') ? [modulePath] : [`${modulePath}.ts`, `${modulePath}/index.ts`];
+        for (const candidate of candidates) {
+          if (!await inspectPath(projectRoot, candidate)) continue;
+          const source = (await readProjectFile(projectRoot, candidate)).bytes;
+          reads.push({ path: candidate, hash: hash(source) });
+          return { path: candidate, content: source.toString() };
+        }
+        throw new Error(`Cannot resolve wildcard contract export: ${modulePath}.`);
+      }),
     },
   ];
 }
@@ -268,62 +124,87 @@ export type RunGenerateResourceOptions = {
   name: string;
   fields: string[];
   dryRun: boolean;
+  withUi?: boolean;
 };
 
-export async function runGenerateResource(options: RunGenerateResourceOptions): Promise<void> {
-  const projectRoot = path.resolve(options.cwd);
+export async function planResourceGeneration(options: RunGenerateResourceOptions) {
+  const projectRoot = await fs.realpath(options.cwd);
   validateResourceName(options.name);
   const naming = resourceNaming(options.name);
   const fields = resolveFields(naming.singular, options.fields);
-
-  const manifest = await readManifest(projectRoot);
-  assertManifestV2(manifest);
-  const apiRoot = resolveAppPath(projectRoot, manifest, 'api');
-  const contractsRoot = path.join(projectRoot, 'packages', 'contracts');
-
-  if (!(await fs.pathExists(contractsRoot))) {
-    throw new Error('Missing packages/contracts — is this a StackForge monorepo project?');
+  const manifestOriginal = (await readProjectFile(projectRoot, 'stackforge.json')).bytes;
+  const manifest = JSON.parse(manifestOriginal.toString()) as StackforgeManifestV2;
+  if (manifest?.schemaVersion !== 2) throw new Error('stackforge g resource requires stackforge.json schemaVersion 2.');
+  const web = options.withUi ? await preflightResourceUi(projectRoot, manifest, naming.plural) : undefined;
+  const api = manifest.apps?.api;
+  if (typeof api !== 'string' || !api) throw new Error('stackforge.json is missing apps.api path.');
+  pathParts(api);
+  const apiRoot = path.join(projectRoot, api);
+  const contractsRoot = path.join(projectRoot, 'packages/contracts');
+  if (!(await inspectPath(projectRoot, 'packages/contracts'))?.isDirectory()) {
+    throw new Error('Missing packages/contracts. Use a StackForge monorepo project.');
   }
-
-  const scope = await readPackageScope(apiRoot);
-
-  const ctx: GenerateResourceContext = {
-    projectRoot,
-    apiRoot,
-    contractsRoot,
-    scope,
-    naming,
-    fields,
-    dryRun: options.dryRun,
+  const packagePath = `${api}/package.json`;
+  const packageBytes = (await readProjectFile(projectRoot, packagePath)).bytes;
+  const pkg = JSON.parse(packageBytes.toString());
+  if (typeof pkg.name !== 'string' || !pkg.name.includes('/')) {
+    throw new Error('Could not read npm scope from the API package.json.');
+  }
+  const checkManifest = (raw: Record<string, unknown>) => {
+    const list = raw.generatedResources ?? [];
+    if (!Array.isArray(list) || list.some((record) => !record || typeof record.name !== 'string' || typeof record.plural !== 'string')) {
+      throw new Error('Invalid generatedResources in stackforge.json.');
+    }
+    if (list.some((record) => record.name.toLowerCase() === naming.singular || record.plural.toLowerCase() === naming.plural)) {
+      throw new Error(`Resource "${naming.singular}" is already registered in stackforge.json.`);
+    }
   };
+  checkManifest(manifest as unknown as Record<string, unknown>);
+  await validateCreate(projectRoot, `${api}/src/${naming.plural}`);
+  const context: GenerateResourceContext = {
+    projectRoot, apiRoot, contractsRoot, scope: pkg.name.split('/')[0], naming, fields,
+    dryRun: options.dryRun, withUi: options.withUi,
+  };
+  const reads = [{ path: packagePath, hash: hash(packageBytes) }];
+  const changes = backendChanges(context, reads);
+  const frontend = web ? await frontendChanges(projectRoot, web.src, naming, fields, web.contractsName) : undefined;
+  if (frontend) changes.push(...frontend);
+  changes.push({
+    path: 'stackforge.json',
+    content: (bytes) => {
+      if (!bytes.equals(manifestOriginal)) throw new Error('stackforge.json changed during planning.');
+      const completedUi = frontend ? { path: `/dashboard/${naming.plural}` } : undefined;
+      return JSON.stringify(patchManifest(JSON.parse(bytes.toString()), naming, completedUi), null, 2) + '\n';
+    },
+  });
+  validateDestinations(changes.map((change) => change.path));
+  return { plan: { ...await materializePlan(projectRoot, changes), reads }, api };
+}
 
-  const plan = buildResourcePlan(ctx);
-
-  for (const step of plan) {
-    if (step.action === 'MODIFY') {
-      const absolute = path.join(projectRoot, step.path);
-      if (!(await fs.pathExists(absolute))) {
-        throw new Error(`Expected file to modify is missing: ${step.path}`);
-      }
-    }
-  }
-
-  await assertNoCollision(projectRoot, apiRoot, contractsRoot, naming, plan);
-
+export async function runGenerateResource(options: RunGenerateResourceOptions): Promise<void> {
+  const root = await fs.realpath(options.cwd);
   if (options.dryRun) {
-    for (const step of plan) {
-      info(`${step.action}  ${step.path}`);
-    }
+    const { plan } = await planResourceGeneration({ ...options, cwd: root });
+    for (const step of plan.changes) info(`${step.action}  ${step.path}`);
     return;
   }
 
-  const writes = await buildPendingWrites(ctx);
-  const resourceModuleDir = path.join(apiRoot, 'src', naming.plural);
-  await applyPendingWrites(writes, resourceModuleDir);
-
+  const api = await withResourceLock(root, async (apply) => {
+    const { plan, api } = await planResourceGeneration({ ...options, cwd: root });
+    await apply(plan);
+    return api;
+  });
+  const naming = resourceNaming(options.name);
   success(`Generated resource "${naming.singular}" (${naming.plural}).`);
-  info(
-    `Next: pnpm --filter ./apps/api exec prisma migrate dev --name add_${naming.singular}`,
-  );
+  if (options.withUi) {
+    const apiFilter = "'" + ('./' + api).replace(/'/g, "'\\''") + "'";
+    info(`API: /${naming.plural}`);
+    info(`Dashboard: /dashboard/${naming.plural}`);
+    info(`1. pnpm --filter ${apiFilter} exec prisma migrate dev --name add_${naming.singular}`);
+    info('2. pnpm --filter ./packages/contracts run build');
+    info('3. pnpm dev');
+    return;
+  }
+  info(`Next: pnpm --filter ./apps/api exec prisma migrate dev --name add_${naming.singular}`);
   info('Then: pnpm --filter ./packages/contracts run build && pnpm dev');
 }

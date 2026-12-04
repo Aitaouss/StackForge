@@ -4,6 +4,7 @@ import {
   APPS_API,
   APPS_WEB,
   featuresForPreset,
+  npmScope,
   resolvePreset,
 } from '../layout.js';
 import { renderTemplate, getTemplatePath, writeJson } from '../utils/file.js';
@@ -11,7 +12,7 @@ import { getStackforgeVersion } from '../utils/stackforge-version.js';
 
 // New scaffolds pin create-stackforge-app for doctor/info/generate. CI smoke scripts
 // override with file:${repo} until the matching version is on npm (see smoke-link-local-cli.mjs).
-const STACKFORGE_DIAGNOSTICS_DEPENDENCY = '^1.5.2';
+const STACKFORGE_DIAGNOSTICS_DEPENDENCY = '^' + getStackforgeVersion();
 
 export async function generateCommonFiles(
   config: ProjectConfig,
@@ -33,6 +34,8 @@ export async function generateCommonFiles(
         : 'file:./dev.db',
     jwtSecret: config.jwtSecret,
     includeWeb: features.web,
+    includeUserAdmin: features.userAdmin,
+    apiPackage: npmScope(config.projectName) + '/api',
     preset,
   };
 

@@ -1,0 +1,150 @@
+'use client';
+
+import { useId, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  createSchema, fields, isCanceledResourceRequest, resourceError, updateSchema,
+} from '@/services/<%- plural %>.service';
+import type {
+  CreateInput, FieldName, FieldType, ResourceRecord, UpdateInput,
+} from '@/services/<%- plural %>.service';
+
+const numeric = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
+
+function decimalSignature(value: string): string | undefined {
+  const match = numeric.exec(value);
+  if (!match || !(match[2] || match[3])) return undefined;
+  const fraction = match[3] ?? '';
+  const digits = (match[2] + fraction).replace(/^0+/, '');
+  if (!digits) return '0';
+  const significant = digits.replace(/0+$/, '');
+  const exponent = Number(match[4] ?? '0');
+  if (!Number.isSafeInteger(exponent)) return undefined;
+  return (match[1] === '-' ? '-' : '') + significant + 'e' +
+    (exponent - fraction.length + digits.length - significant.length);
+}
+
+function convert(value: string, type: FieldType) {
+  if (type === 'string') return value;
+  if (!decimalSignature(value)) throw new Error('Enter a valid number.');
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new Error('Enter a finite number.');
+  if (type === 'int' && (!Number.isInteger(number) || number < -2147483648 || number > 2147483647 ||
+      decimalSignature(value) !== decimalSignature(String(number)))) {
+    throw new Error('Enter a whole number from −2,147,483,648 to 2,147,483,647.');
+  }
+  if (type === 'decimal' && decimalSignature(value) !== decimalSignature(String(number))) {
+    throw new Error('This value would lose decimal precision when saved.');
+  }
+  return number;
+}
+
+type Props = {
+  onCancel: () => void;
+  pending: boolean;
+} & (
+  | { record?: undefined; onSave: (input: CreateInput) => Promise<void> }
+  | { record: ResourceRecord; onSave: (input: UpdateInput) => Promise<void> }
+);
+
+export function ResourceForm(props: Props) {
+  const formId = useId();
+  const [original] = useState(props.record);
+  const initial = (name: FieldName) => original ? String(original[name]) : '';
+  const [values, setValues] = useState<Partial<Record<FieldName, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [problem, setProblem] = useState('');
+  const submitting = useRef(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || props.pending) return;
+    setProblem('');
+    const input: Record<string, string | number> = {};
+    const nextErrors: Partial<Record<FieldName, string>> = {};
+    for (const field of fields) {
+      const raw = values[field.name] ?? initial(field.name);
+      if (props.record && raw === initial(field.name)) continue;
+      if (props.record && field.type === 'decimal' && decimalSignature(raw) &&
+          decimalSignature(raw) === decimalSignature(initial(field.name))) continue;
+      try {
+        const converted = convert(raw, field.type);
+        if (!props.record || converted !== original?.[field.name]) input[field.name] = converted;
+      } catch (error) {
+        nextErrors[field.name] = (error as Error).message;
+      }
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
+    if (props.record && !Object.keys(input).length) {
+      setProblem('There are no changes to save.');
+      return;
+    }
+
+    const parsed = props.record ? updateSchema.safeParse(input) : createSchema.safeParse(input);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = fields.find(({ name }) => name === issue.path[0]);
+        if (field) nextErrors[field.name] = issue.code === 'too_small' ? 'Enter a value.' : 'Enter a valid value.';
+      }
+      setErrors({ ...nextErrors });
+      setProblem('Check the highlighted fields.');
+      return;
+    }
+
+    submitting.current = true;
+    try {
+      if (props.record) await props.onSave(updateSchema.parse(input));
+      else await props.onSave(createSchema.parse(input));
+    } catch (error) {
+      if (isCanceledResourceRequest(error)) return;
+      const failure = resourceError(error);
+      setErrors(failure.fields ?? {});
+      setProblem(failure.message);
+      toast.error(failure.message);
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>{props.record ? 'Edit' : 'Add'} <%- singular %></CardTitle></CardHeader>
+      <CardContent>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {fields.map((field) => {
+            const id = formId + '-' + field.name;
+            const message = errors[field.name];
+            return (
+              <div key={field.name} className="space-y-2">
+                <Label htmlFor={id}>{field.label}</Label>
+                <Input
+                  id={id}
+                  type="text"
+                  inputMode={field.type === 'string' ? 'text' : field.type === 'int' ? 'numeric' : 'decimal'}
+                  value={values[field.name] ?? initial(field.name)}
+                  onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                  disabled={props.pending}
+                  aria-required
+                  aria-invalid={Boolean(message)}
+                  aria-describedby={message ? id + '-error' : undefined}
+                />
+                {message && <p id={id + '-error'} className="text-sm text-destructive">{message}</p>}
+              </div>
+            );
+          })}
+          {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={props.pending}>{props.pending ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="outline" onClick={props.onCancel} disabled={props.pending}>Cancel</Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

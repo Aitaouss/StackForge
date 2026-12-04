@@ -22,7 +22,7 @@ export function renderContractsFile(ctx: GenerateResourceContext): string {
     .map((f) => `  ${f.name}: ${zodUpdateField(f.type)},`)
     .join('\n');
 
-  return `import { z } from 'zod';
+  const base = `import { z } from 'zod';
 
 export const ${singular}PublicSchema = z.object({
   id: z.string(),
@@ -49,5 +49,18 @@ ${updateOptional}
 });
 
 export type Update${pascal}Input = z.infer<typeof update${pascal}InputSchema>;
+`;
+  if (!ctx.withUi) return base;
+
+  const decimals = fields
+    .filter((field) => field.type === 'decimal')
+    .map((field) => `  ${field.name}: z.string().regex(/^-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?$/i),`);
+
+  return base + `
+export const ${singular}WireRecordSchema = ${singular}Schema.extend({
+${['  id: z.string().uuid(),', ...decimals, '  createdAt: z.string().datetime(),', '  updatedAt: z.string().datetime(),'].join('\n')}
+});
+
+export type ${pascal}WireRecord = z.infer<typeof ${singular}WireRecordSchema>;
 `;
 }

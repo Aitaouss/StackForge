@@ -20,14 +20,3 @@ ${scalarLines}
 }
 `.trimStart();
 }
-
-export function appendPrismaModel(
-  schemaContent: string,
-  modelBlock: string,
-): string {
-  const marker = `model ${modelBlock.match(/^model (\w+)/)?.[1]}`;
-  if (schemaContent.includes(marker)) {
-    throw new Error(`Prisma model already exists for this resource.`);
-  }
-  return `${schemaContent.trimEnd()}\n\n${modelBlock}\n`;
-}

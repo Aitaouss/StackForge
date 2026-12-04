@@ -1,0 +1,98 @@
+import { AxiosError, CanceledError, isAxiosError, isCancel } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
+
+export { isCancel as isCanceledResourceRequest };
+import api from '@/services/api';
+import {
+  <%- singular %>WireRecordSchema,
+  create<%- pascal %>InputSchema,
+  update<%- pascal %>InputSchema,
+} from <%- contractsImport %>;
+import type {
+  <%- pascal %>WireRecord,
+  Create<%- pascal %>Input,
+  Update<%- pascal %>Input,
+} from <%- contractsImport %>;
+
+export { create<%- pascal %>InputSchema as createSchema, update<%- pascal %>InputSchema as updateSchema };
+export type ResourceRecord = <%- pascal %>WireRecord;
+export type CreateInput = Create<%- pascal %>Input;
+export type UpdateInput = Update<%- pascal %>Input;
+
+const fieldDefinitions = <%- fieldDefinitions %> as const satisfies
+  readonly { name: keyof CreateInput; type: 'string' | 'int' | 'float' | 'decimal'; label: string }[];
+export type FieldName = (typeof fieldDefinitions)[number]['name'];
+export type FieldType = 'string' | 'int' | 'float' | 'decimal';
+export const fields: readonly { name: FieldName; type: FieldType; label: string }[] = fieldDefinitions;
+
+const endpoint = <%- apiRoute %>;
+const item = (id: string) => endpoint + '/' + encodeURIComponent(<%- singular %>WireRecordSchema.shape.id.parse(id));
+
+async function request(config: AxiosRequestConfig): Promise<unknown> {
+  const token = typeof window === 'undefined' ? null : localStorage.getItem('token');
+  const assertSession = () => {
+    if (typeof window !== 'undefined' && localStorage.getItem('token') !== token) {
+      throw new CanceledError('Resource session changed.');
+    }
+  };
+  try {
+    // The shared client clears storage on rejected 401s. Let the active resource
+    // session handle these so an old request cannot clear a newer session.
+    const response = await api.request<unknown>({
+      ...config,
+      validateStatus: (status) => status === 401 || (status >= 200 && status < 300),
+    });
+    assertSession();
+    if (response.status === 401) {
+      throw new AxiosError('Unauthorized', undefined, response.config, undefined, response);
+    }
+    return response.data;
+  } catch (error) {
+    assertSession();
+    throw error;
+  }
+}
+
+export const resourceService = {
+  async list(signal?: AbortSignal) {
+    return <%- singular %>WireRecordSchema.array().parse(await request({ url: endpoint, signal }));
+  },
+  async get(id: string, signal?: AbortSignal) {
+    return <%- singular %>WireRecordSchema.parse(await request({ url: item(id), signal }));
+  },
+  async create(input: CreateInput) {
+    const data = create<%- pascal %>InputSchema.parse(input);
+    return <%- singular %>WireRecordSchema.parse(await request({ method: 'POST', url: endpoint, data }));
+  },
+  async update(id: string, input: UpdateInput) {
+    const data = update<%- pascal %>InputSchema.parse(input);
+    return <%- singular %>WireRecordSchema.parse(await request({ method: 'PATCH', url: item(id), data }));
+  },
+  async remove(id: string) {
+    await request({ method: 'DELETE', url: item(id) });
+  },
+};
+
+export function resourceError(error: unknown): {
+  status?: number;
+  message: string;
+  fields?: Partial<Record<FieldName, string>>;
+} {
+  if (!isAxiosError(error)) return { message: 'The resource data could not be read. Refresh and try again.' };
+  const status = error.response?.status;
+  if (!status) return { message: 'Could not reach the API. Check your connection and try again.' };
+  if (status === 401) return { status, message: 'Your session has expired. Sign in again.' };
+  if (status === 404) return { status, message: 'This record is no longer available.' };
+  if (status === 400) {
+    const issues: unknown = error.response?.data?.errors;
+    const errors: Partial<Record<FieldName, string>> = {};
+    if (Array.isArray(issues)) {
+      for (const issue of issues) {
+        const field = fields.find(({ name }) => Array.isArray(issue?.path) && issue.path[0] === name);
+        if (field) errors[field.name] = 'This value was rejected by the API.';
+      }
+    }
+    return { status, fields: errors, message: 'Check the submitted values and try again.' };
+  }
+  return { status, message: 'The request could not be completed. Try again.' };
+}

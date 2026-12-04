@@ -6,6 +6,7 @@ export interface GenerateResourceCliOptions {
   cwd: string;
   field?: string[];
   dryRun?: boolean;
+  withUi?: boolean;
 }
 
 export function registerGenerateResourceCommand(program: Command): void {
@@ -26,6 +27,7 @@ export function registerGenerateResourceCommand(program: Command): void {
       [],
     )
     .option("--dry-run", "Print planned file changes without writing", false)
+    .option("--with-ui", "Generate authenticated CRUD UI for Dashboard or Minimal", false)
     .action(async (name: string, options: GenerateResourceCliOptions) => {
       try {
         await runGenerateResource({
@@ -33,6 +35,7 @@ export function registerGenerateResourceCommand(program: Command): void {
           name,
           fields: options.field ?? [],
           dryRun: Boolean(options.dryRun),
+          withUi: Boolean(options.withUi),
         });
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));

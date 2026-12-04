@@ -1,0 +1,166 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { useAuth } from '@/contexts/auth-context';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  resourceKeys, useResourceDetail, useResourceList, useResourceMutations,
+} from '@/hooks/use-<%- plural %>';
+import { fields, isCanceledResourceRequest, resourceError } from '@/services/<%- plural %>.service';
+import type { ResourceRecord } from '@/services/<%- plural %>.service';
+import { ResourceForm } from './resource-form';
+
+type Editor = { mode: 'create' } | { mode: 'edit'; id: string } | null;
+
+export function ResourceCrud() {
+  const { user, isLoading, logout } = useAuth();
+  return (
+    <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight"><%- title %></h1>
+        <p className="mt-1 text-sm text-muted-foreground">Create, review, and manage <%- plural %>.</p>
+      </div>
+      {isLoading ? <p role="status">Checking your session…</p> : user ? (
+        <ResourceWorkspace key={user.id} userId={user.id} logout={logout} />
+      ) : <p role="status">Sign in to view <%- plural %>.</p>}
+    </section>
+  );
+}
+
+function ResourceWorkspace({ userId, logout }: { userId: string; logout: () => void }) {
+  const [editor, setEditor] = useState<Editor>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const deleting = useRef(false);
+  const list = useResourceList();
+  const detail = useResourceDetail(editor?.mode === 'edit' ? editor.id : null);
+  const { create, update, remove } = useResourceMutations();
+  const busy = create.isPending || update.isPending || remove.isPending;
+  const client = useQueryClient();
+  const expired = [list.error, detail.error, create.error, update.error, remove.error]
+    .some((error) => resourceError(error).status === 401);
+  useEffect(() => {
+    if (expired) logout();
+  }, [expired, logout]);
+  useEffect(() => () => {
+    client.removeQueries({ queryKey: resourceKeys.session(userId) });
+  }, [client, userId]);
+
+  async function deleteRecord(record: ResourceRecord) {
+    if (busy || deleting.current || !window.confirm('Delete this <%- singular %>? This action cannot be undone.')) return;
+    deleting.current = true;
+    setDeleteError('');
+    try {
+      await remove.mutateAsync(record.id);
+      setEditor((current) => current?.mode === 'edit' && current.id === record.id ? null : current);
+      toast.success('<%- singularTitle %> deleted.');
+    } catch (error) {
+      if (isCanceledResourceRequest(error)) return;
+      const failure = resourceError(error);
+      setDeleteError(failure.message);
+      toast.error(failure.message);
+    } finally {
+      deleting.current = false;
+    }
+  }
+
+  const closeEditor = () => setEditor(null);
+  function editRecord(id: string) {
+    client.removeQueries({ queryKey: resourceKeys.detail(userId, id), exact: true });
+    setEditor({ mode: 'edit', id });
+  }
+  const detailError = detail.isError ? resourceError(detail.error) : null;
+
+  return (
+    <>
+      <div className="flex justify-end">
+        <Button onClick={() => setEditor({ mode: 'create' })} disabled={busy || editor?.mode === 'create'}>
+          Add <%- singular %>
+        </Button>
+      </div>
+
+      {editor?.mode === 'create' && (
+        <ResourceForm key="create" pending={create.isPending} onCancel={closeEditor} onSave={async (input) => {
+          await create.mutateAsync(input);
+          closeEditor();
+          toast.success('<%- singularTitle %> created.');
+        }} />
+      )}
+      {editor?.mode === 'edit' && (
+        detailError ? (
+          <Card><CardContent className="space-y-3 pt-6">
+            <p role="alert">{detailError.message}</p>
+            {detailError.status !== 404 && <Button variant="outline" onClick={() => void detail.refetch()}>Retry</Button>}
+            <Button variant="ghost" onClick={closeEditor}>Cancel</Button>
+          </CardContent></Card>
+        ) : !detail.data || (detail.isFetching && !detail.isFetchedAfterMount) ? (
+          <div className="flex items-center gap-2">
+            <span role="status">Loading <%- singular %>…</span>
+            <Button variant="ghost" onClick={closeEditor}>Cancel</Button>
+          </div>
+        ) : (
+          <ResourceForm key={editor.id} record={detail.data} pending={update.isPending} onCancel={closeEditor}
+            onSave={async (input) => {
+              await update.mutateAsync({ id: editor.id, input });
+              closeEditor();
+              toast.success('<%- singularTitle %> updated.');
+            }} />
+        )
+      )}
+
+      {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+      <Card>
+        <CardContent className="pt-6">
+          {list.isPending ? (
+            <div role="status" className="space-y-3">
+              <span className="sr-only">Loading <%- plural %>…</span>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ) : list.isError ? (
+            <div className="space-y-3">
+              <p role="alert">{resourceError(list.error).message}</p>
+              <Button variant="outline" onClick={() => void list.refetch()} disabled={list.isFetching}>Retry</Button>
+            </div>
+          ) : !list.data?.length ? (
+            <p className="text-sm text-muted-foreground">No <%- plural %> yet. Add one to get started.</p>
+          ) : (
+            <Table>
+              <caption className="sr-only"><%- title %></caption>
+              <TableHeader>
+                <TableRow>
+                  {fields.map((field) => <TableHead key={field.name} scope="col">{field.label}</TableHead>)}
+                  <TableHead scope="col" className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.data.map((record) => (
+                  <TableRow key={record.id}>
+                    {fields.map((field) => (
+                      <TableCell key={field.name} className="min-w-24 max-w-xs break-words">
+                        {record[field.name]}
+                      </TableCell>
+                    ))}
+                    <TableCell>
+                      <div className="flex justify-end gap-2 whitespace-nowrap">
+                        <Button size="sm" variant="outline"
+                          disabled={busy || (editor?.mode === 'edit' && editor.id === record.id)}
+                          onClick={() => editRecord(record.id)}>Edit</Button>
+                        <Button size="sm" variant="destructive" disabled={busy}
+                          onClick={() => void deleteRecord(record)}>Delete</Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}

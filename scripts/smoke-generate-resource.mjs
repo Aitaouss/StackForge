@@ -1,10 +1,21 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import execa from "execa";
 import fs from "fs-extra";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { linkLocalCreateStackforgeApp } from "./smoke-link-local-cli.mjs";
+
+import { productFields, verifyResourceHttp, writeWireFixture } from "./smoke-resource-http.mjs";
+
+const provider = process.argv[2] ?? "sqlite";
+const preset = process.argv[3] ?? "dashboard";
+if (!["dashboard", "minimal", "api"].includes(preset)) throw new Error("Use the dashboard, minimal, or api preset.");
+const postgresUrl = process.env.STACKFORGE_SMOKE_DATABASE_URL;
+if (provider !== "sqlite" && (provider !== "postgresql" || !postgresUrl)) {
+  throw new Error("Use sqlite, or pass postgresql with STACKFORGE_SMOKE_DATABASE_URL for a disposable test database.");
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -49,27 +60,74 @@ async function assertSnapshotsUnchanged(root, before) {
 console.log(`\n[smoke:resource] temp dir: ${tmpRoot}\n`);
 
 try {
+  const candidate = process.env.STACKFORGE_CANDIDATE_TARBALL;
+  let scaffoldBin = path.join(repoRoot, "bin/create-stackforge-app.js");
+  if (candidate) {
+    const installRoot = path.join(tmpRoot, "candidate");
+    await fs.ensureDir(installRoot);
+    await execa("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", path.resolve(candidate)], { cwd: installRoot });
+    scaffoldBin = path.join(installRoot, "node_modules/create-stackforge-app/bin/create-stackforge-app.js");
+  }
   await execa(
     "node",
     [
-      path.join(repoRoot, "bin/create-stackforge-app.js"),
+      scaffoldBin,
       appName,
       "-y",
       "--no-install",
       "--no-docker",
+      "--preset",
+      preset,
       "--database",
-      "sqlite",
+      provider,
       "--cwd",
       tmpRoot,
     ],
     { cwd: repoRoot, stdio: "inherit" },
   );
 
-  await linkLocalCreateStackforgeApp(appDir, repoRoot);
+  const apiDir = path.join(appDir, "apps", "api");
+  if (provider === "postgresql") {
+    const url = new URL(postgresUrl);
+    url.searchParams.set("schema", `resource_smoke_${randomUUID().replaceAll("-", "_")}`);
+    const envPath = path.join(apiDir, ".env");
+    const env = await fs.readFile(envPath, "utf-8");
+    await fs.writeFile(envPath, env.replace(/^DATABASE_URL=.*$/m, () => `DATABASE_URL=${JSON.stringify(url.href)}`));
+  }
+
+  if (candidate) {
+    const pkgPath = path.join(appDir, "package.json");
+    const pkg = await fs.readJson(pkgPath);
+    pkg.devDependencies["create-stackforge-app"] = "file:" + path.resolve(candidate);
+    await fs.writeJson(pkgPath, pkg, { spaces: 2 });
+  } else {
+    await linkLocalCreateStackforgeApp(appDir, repoRoot);
+  }
 
   console.log("[smoke:resource] pnpm install…");
   await execa("pnpm", ["install"], { cwd: appDir, stdio: "inherit" });
 
+  if (process.env.STACKFORGE_AUTHORIZATION_SMOKE === "1") {
+    const migration = path.join(apiDir, "prisma/migrations/20250320000000_user_roles");
+    const parked = path.join(tmpRoot, "role-migration");
+    await fs.move(migration, parked);
+    try {
+      await execa("pnpm", ["exec", "prisma", "migrate", "deploy"], { cwd: apiDir, stdio: "inherit" });
+      await execa("pnpm", ["exec", "prisma", "db", "execute", "--stdin", "--schema", "prisma/schema.prisma"], {
+        cwd: apiDir,
+        input: "INSERT INTO users (id, email, name, password) VALUES ('migration-fixture', 'preexisting@example.test', 'Preexisting fixture', 'preexisting-fixture-hash');",
+      });
+    } finally {
+      await fs.move(parked, migration);
+    }
+  }
+
+  if (preset === "api") {
+    const before = await readTrackedModifySnapshots(appDir);
+    const ui = await stackforge(["g", "resource", "post", "--with-ui"], appDir, { inherit: false });
+    if (ui.exitCode === 0 || !ui.stderr.includes("Omit --with-ui")) throw new Error("Expected API-only UI rejection");
+    await assertSnapshotsUnchanged(appDir, before);
+  }
   console.log("[smoke:resource] initial db:setup…");
   await execa("pnpm", ["run", "db:setup"], { cwd: appDir, stdio: "inherit" });
 
@@ -167,7 +225,13 @@ try {
     throw new Error("note generation failed");
   }
 
-  const apiDir = path.join(appDir, "apps", "api");
+  const product = await stackforge(
+    ["g", "resource", "product", ...productFields.flatMap((field) => ["--field", field])],
+    appDir,
+  );
+  if (product.exitCode !== 0) throw new Error("product generation failed");
+  await writeWireFixture(appDir);
+
   console.log("[smoke:resource] prisma generate + migrate after generator…");
   await execa("pnpm", ["exec", "prisma", "generate"], {
     cwd: apiDir,
@@ -234,11 +298,14 @@ try {
     throw new Error("stackforge.json missing generatedResources note entry");
   }
 
+  await execa("pnpm", ["run", "build"], { cwd: apiDir, stdio: "inherit" });
+  await verifyResourceHttp(appDir, apiDir, provider, preset);
+
   console.log("\n[smoke:resource] PASS\n");
 } catch (err) {
   console.error("\n[smoke:resource] FAIL");
   console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
+  process.exitCode = 1;
 } finally {
   await fs.remove(tmpRoot).catch(() => {});
 }

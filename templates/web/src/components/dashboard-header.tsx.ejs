@@ -75,7 +75,18 @@ export function DashboardHeader() {
                 {item.label}
               </Link>
             ))}
-          </nav>
+<% if (includeUserAdmin) { %>
+            {user?.role === 'ADMIN' && (
+              <Link
+                href="/dashboard/users"
+                className={pathname === '/dashboard/users'
+                  ? 'rounded-md bg-muted px-3 py-1.5 text-sm text-foreground'
+                  : 'rounded-md px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground'}
+              >
+                User management
+              </Link>
+            )}
+<% } %>          </nav>
         </div>
 
         <div className="flex items-center gap-1">
@@ -116,6 +127,14 @@ export function DashboardHeader() {
                   Settings
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+<% } %>
+<% if (includeUserAdmin) { %>
+              {user?.role === 'ADMIN' && (
+                <DropdownMenuItem asChild className="md:hidden">
+                  <Link href="/dashboard/users">User management</Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
 <% } %>
               <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">

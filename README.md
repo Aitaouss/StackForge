@@ -1,3 +1,5 @@
+<a name="stackforge"></a>
+
 <div align="center">
 
 <picture>
@@ -28,9 +30,12 @@ An opinionated CLI for generating typed, production-ready pnpm monorepos with Ne
 
 ## Overview
 
-StackForge removes the repetitive work between an idea and a dependable full-stack foundation. A single command creates a structured monorepo with a web app, API, database layer, shared validation contracts, secure authentication, development tooling, and optional container orchestration.
+StackForge removes the repetitive work between an idea and a dependable full-stack foundation. A single command creates a structured monorepo with a web app, API, database layer, shared validation contracts, JWT authentication, development tooling, and optional container orchestration.
 
-Use it for SaaS products, dashboards, internal tools, APIs, and prototypes that should begin with production-minded defaults—not disposable boilerplate.
+Use it for SaaS products, dashboards, internal tools, APIs, and prototypes.
+
+> [!IMPORTANT]
+> This branch documents planned v1.7.0 behavior. If your existing application has user-management routes, follow the [security remediation guide](docs/security-remediation.md). Updating the CLI alone leaves generated application code unchanged.
 
 ## Feature highlights
 
@@ -38,11 +43,11 @@ Use it for SaaS products, dashboards, internal tools, APIs, and prototypes that 
 | :--: | --- | --- |
 | ⚡ | **Fast scaffolding** | Interactive prompts or fully non-interactive project creation. |
 | 🧱 | **Monorepo architecture** | `apps/web`, `apps/api`, and reusable packages managed with pnpm workspaces. |
-| 🔐 | **Authentication included** | Registration, login, JWT guards, profile management, and password updates. |
+| 🔐 | **Authentication included** | Registration and login, with self-service profile and ADMIN-only account management on supported presets. |
 | 🔄 | **End-to-end contracts** | Shared Zod schemas and TypeScript types across the web and API layers. |
 | 🗃️ | **Database choice** | Prisma with PostgreSQL for production or SQLite for a lightweight local setup. |
 | 🧩 | **Project presets** | Start with `minimal`, `api`, or the full `dashboard` experience. |
-| 🛠️ | **Resource generation** | Add Prisma models, NestJS CRUD modules, and shared contracts from one command. |
+| 🛠️ | **Resource generation** | Generate Prisma models, NestJS CRUD and shared Zod contracts. Add a dashboard UI with `--with-ui`. |
 | 🩺 | **Built-in diagnostics** | Inspect project metadata and validate Node, pnpm, environment, paths, and Docker health. |
 | 🐳 | **Container-ready** | Optional Dockerfiles and Compose services for the app stack and Prisma Studio. |
 | ✅ | **Quality foundations** | Type checking, linting, Jest tests, API e2e tests, and generated GitHub Actions CI. |
@@ -71,7 +76,7 @@ Run the CLI and choose your project settings:
 npx create-stackforge-app@latest
 ```
 
-StackForge prompts for the project name, description, database, Docker support, and dependency installation.
+StackForge prompts for unset project settings such as the project name, description, database, Docker support, and dependency installation. Select a preset with `--preset`.
 
 ### Non-interactive
 
@@ -128,26 +133,34 @@ docker compose up --build -d
 ```
 
 > [!TIP]
-> Generated projects use pnpm through Corepack. If `pnpm` is unavailable, run `corepack enable` before installing dependencies.
+> Enable Corepack if it is installed, or install pnpm 9 directly before installing dependencies.
 
 ## Featured functionality
 
 ### Generate a CRUD resource
 
-Add a complete backend resource to an existing StackForge project. Preview every file change first, then generate it:
+Use a candidate CLI in a Dashboard or Minimal workspace:
 
 ```bash
 pnpm exec stackforge g resource product \
   --field name:string:required \
+  --field quantity:int:required \
+  --field score:float:required \
   --field price:decimal:required \
-  --dry-run
-
-pnpm exec stackforge g resource product \
-  --field name:string:required \
-  --field price:decimal:required
+  --with-ui
 ```
 
-The generator safely coordinates changes across Prisma, NestJS, shared contracts, and `stackforge.json` while detecting naming and file collisions.
+Append `--dry-run` for a complete validated file plan. Omit `--with-ui` for backend-only generation, including on the API-only preset. UI generation adds `/dashboard/products`, shared Zod wire contracts, query hooks and navigation. Generation uses a project lock and recovery journal. Run the printed migration, contracts build and development commands afterward. [Resource guide, field types and compatibility](docs/resource-generation.md)
+
+### Set up user-management access
+
+New Dashboard and API-only scaffolds require ADMIN for `/users`. Public registration creates a USER. Apply migrations first, then use the local command with your API package name:
+
+```bash
+pnpm --filter @my-app/api admin:create
+```
+
+Generic resource records are shared among authenticated users. [Authorization and administrator setup](docs/authorization.md) · [Changelog](CHANGELOG.md)
 
 ### Diagnose project health
 
@@ -163,7 +176,7 @@ pnpm run info
 | Preset | Best for | Includes |
 | --- | --- | --- |
 | `minimal` | Lean products and custom interfaces | Web, API, auth, contracts, and core UI |
-| `api` | Headless services and external clients | API, auth, Prisma, contracts; no web app |
+| `api` | Headless services and external clients | API, auth, Prisma, contracts and ADMIN-only account management; no web app |
 | `dashboard` | SaaS apps and internal tools | Full stack plus user administration, profile, and settings pages |
 
 ## Generated project structure
@@ -199,7 +212,7 @@ pnpm run build
 node ./bin/create-stackforge-app.js
 ```
 
-Node.js 18 or newer and pnpm 9 are required. To test a local scaffold without installing its dependencies automatically:
+The CLI package declares Node.js 18 or newer and pnpm 9. Use Node.js 22 for the generated web apps and the integration suites. To test a local scaffold without installing its dependencies automatically:
 
 ```bash
 node ./bin/create-stackforge-app.js demo-app -y \

@@ -1,6 +1,6 @@
 export const queryKeys = {
   users: {
     all: ['users'] as const,
-    list: () => [...queryKeys.users.all, 'list'] as const,
+    list: (userId: string) => [...queryKeys.users.all, 'list', userId] as const,
   },
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { isAxiosError } from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { usersService } from '@/services/users.service';
@@ -8,10 +9,11 @@ import { usersService } from '@/services/users.service';
  * useQuery runs the fetch; usersService.getUsers() uses Axios (see services/api.ts).
  * Axios attaches the JWT from localStorage on each request.
  */
-export function useUsersQuery(enabled = true) {
+export function useUsersQuery(userId: string) {
   return useQuery({
-    queryKey: queryKeys.users.list(),
+    queryKey: queryKeys.users.list(userId),
     queryFn: () => usersService.getUsers(),
-    enabled,
+    refetchOnMount: 'always',
+    retry: (count, error) => !(isAxiosError(error) && error.response?.status === 403) && count < 1,
   });
 }

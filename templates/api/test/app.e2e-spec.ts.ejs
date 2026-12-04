@@ -2,7 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
+<% if (includeUserAdmin) { %>import { PrismaService } from '../src/prisma/prisma.service';
+<% } %>import { AppModule } from '../src/app.module';
 
 describe('App (e2e)', () => {
   let app: INestApplication;
@@ -87,6 +88,14 @@ describe('App (e2e)', () => {
       .expect((res: request.Response) => {
         expect(res.body.name).toBe('CRUD Admin Updated');
       });
+
+    await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+
+    // Assign the fixture role directly to verify the existing token sees DB changes.
+    await app.get(PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
 
     const created = await request(app.getHttpServer())
       .post('/users')

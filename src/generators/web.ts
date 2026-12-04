@@ -183,6 +183,10 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
   if (features.userAdmin) {
     files.push(
       {
+        template: 'src/app/(dashboard)/dashboard/users/page.tsx.ejs',
+        output: path.join(webRoot, 'src/app/(dashboard)/dashboard/users/page.tsx'),
+      },
+      {
         template: 'src/lib/query-keys.ts.ejs',
         output: path.join(webRoot, 'src', 'lib', 'query-keys.ts'),
       },

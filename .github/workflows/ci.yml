@@ -28,6 +28,9 @@ jobs:
       - name: Build CLI
         run: pnpm run build
 
+      - name: Resource generator preflight and compatibility
+        run: node --test scripts/test-resource-preflight.mjs scripts/test-resource-planning.mjs scripts/test-resource-safe-write.mjs
+
   smoke-sqlite:
     needs: build-cli
     runs-on: ubuntu-latest
@@ -50,7 +53,7 @@ jobs:
       - name: Smoke generate (SQLite, all presets)
         run: node scripts/smoke-all-presets.mjs
 
-      - name: Smoke stackforge g resource (post)
+      - name: Smoke resource generation and HTTP contracts (SQLite)
         run: node scripts/smoke-generate-resource.mjs
 
   smoke-postgresql:
@@ -88,6 +91,13 @@ jobs:
 
       - name: Smoke generate (PostgreSQL)
         run: node scripts/smoke-generated-app.mjs postgresql
+
+      - name: Smoke resource generation and HTTP contracts (PostgreSQL)
+        env:
+          STACKFORGE_SMOKE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+        run: |
+          node scripts/smoke-generate-resource.mjs postgresql dashboard
+          node scripts/smoke-generate-resource.mjs postgresql minimal
 
       - name: Smoke Docker and Prisma Studio
         run: node scripts/smoke-docker-generated-app.mjs

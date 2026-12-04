@@ -35,6 +35,7 @@ export class AuthService {
         name: registerDto.name,
         email: registerDto.email,
         password: hashedPassword,
+        role: 'USER',
       },
       select: {
         id: true,
@@ -77,6 +78,7 @@ export class AuthService {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: user.role === 'ADMIN' ? 'ADMIN' : 'USER',
       },
     };
   }
@@ -92,7 +94,7 @@ export class AuthService {
       }
     }
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -102,8 +104,10 @@ export class AuthService {
         id: true,
         name: true,
         email: true,
+        role: true,
       },
     });
+    return { ...updated, role: updated.role === 'ADMIN' ? 'ADMIN' : 'USER' };
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {

@@ -1,0 +1,90 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/auth-context';
+import { isCanceledResourceRequest, resourceError, resourceService } from '@/services/<%- plural %>.service';
+import type { CreateInput, UpdateInput } from '@/services/<%- plural %>.service';
+
+export const resourceKeys = {
+  session: (userId: string | null) => ['stackforge-resource', '<%- plural %>', userId] as const,
+  list: (userId: string | null) => [...resourceKeys.session(userId), 'list'] as const,
+  detail: (userId: string | null, id: string | null) => [...resourceKeys.session(userId), 'detail', id] as const,
+};
+
+function useResourceSession() {
+  const { user, isLoading } = useAuth();
+  return isLoading ? null : user?.id ?? null;
+}
+
+function retry(failureCount: number, error: unknown) {
+  if (isCanceledResourceRequest(error)) return false;
+  const status = resourceError(error).status;
+  return status !== 401 && status !== 404 && failureCount < 1;
+}
+
+export function useResourceList() {
+  const userId = useResourceSession();
+  return useQuery({
+    queryKey: resourceKeys.list(userId),
+    queryFn: ({ signal }) => resourceService.list(signal),
+    enabled: userId !== null,
+    retry,
+  });
+}
+
+export function useResourceDetail(id: string | null) {
+  const userId = useResourceSession();
+  return useQuery({
+    queryKey: resourceKeys.detail(userId, id),
+    queryFn: ({ signal }) => {
+      if (!id) throw new Error('Missing record identifier.');
+      return resourceService.get(id, signal);
+    },
+    enabled: userId !== null && id !== null,
+    refetchOnMount: 'always',
+    retry,
+  });
+}
+
+export function useResourceMutations() {
+  const userId = useResourceSession();
+  const client = useQueryClient();
+  const invalidateList = () => client.invalidateQueries({ queryKey: resourceKeys.list(userId) });
+  const missingRecord = async (error: unknown, id: string) => {
+    if (resourceError(error).status !== 404) return;
+    await invalidateList();
+    await client.invalidateQueries({ queryKey: resourceKeys.detail(userId, id) });
+  };
+  const create = useMutation({
+    mutationFn: (input: CreateInput) => {
+      if (!userId) throw new Error('Authentication required.');
+      return resourceService.create(input);
+    },
+    onSuccess: invalidateList,
+  });
+  const update = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateInput }) => {
+      if (!userId) throw new Error('Authentication required.');
+      return resourceService.update(id, input);
+    },
+    onSuccess: async (record) => {
+      await Promise.all([
+        invalidateList(),
+        client.invalidateQueries({ queryKey: resourceKeys.detail(userId, record.id) }),
+      ]);
+    },
+    onError: (error, { id }) => missingRecord(error, id),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => {
+      if (!userId) throw new Error('Authentication required.');
+      return resourceService.remove(id);
+    },
+    onSuccess: async (_, id) => {
+      client.removeQueries({ queryKey: resourceKeys.detail(userId, id), exact: true });
+      await invalidateList();
+    },
+    onError: (error, id) => missingRecord(error, id),
+  });
+  return { create, update, remove };
+}

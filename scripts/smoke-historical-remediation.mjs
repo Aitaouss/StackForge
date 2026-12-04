@@ -1,0 +1,92 @@
+// Verify the documented selective merge in a stock published v1.6.0 Dashboard.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import execa from 'execa';
+import { productFields, verifyResourceHttp } from './smoke-resource-http.mjs';
+
+const [tarball, provider = 'sqlite'] = process.argv.slice(2);
+assert.ok(tarball && ['sqlite', 'postgresql'].includes(provider), 'Pass the published v1.6.0 tarball and database provider.');
+const databaseUrl = process.env.STACKFORGE_SMOKE_DATABASE_URL;
+assert.ok(provider === 'sqlite' || databaseUrl, 'Provide a disposable PostgreSQL test database.');
+const repo = fileURLToPath(new URL('..', import.meta.url));
+const base = await fs.mkdtemp(path.join(os.tmpdir(), 'stackforge-remediation-'));
+const workspace = 'remediation-fixture';
+const app = path.join(base, 'old', workspace);
+const reference = path.join(base, 'reference', workspace);
+const api = path.join(app, 'apps/api');
+const run = (command, args, cwd = app) => execa(command, args, { cwd, stdio: 'inherit' });
+
+try {
+  const installed = path.join(base, 'pinned');
+  await fs.mkdir(installed);
+  await run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', path.resolve(tarball)], installed);
+  const published = path.join(installed, 'node_modules/create-stackforge-app');
+  const pkg = JSON.parse(await fs.readFile(path.join(published, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, '1.6.0');
+  for (const [destination, bin] of [
+    ['old', path.join(published, 'bin/create-stackforge-app.js')],
+    ['reference', path.join(repo, 'bin/create-stackforge-app.js')],
+  ]) {
+    const target = path.join(base, destination);
+    await fs.mkdir(target);
+    await run('node', [bin, workspace, '-y', '--no-install', '--no-docker', '-p', 'dashboard', '-d', provider, '-c', target], base);
+  }
+
+  if (provider === 'postgresql') {
+    const url = new URL(databaseUrl);
+    url.searchParams.set('schema', 'remediation_' + randomUUID().replaceAll('-', '_'));
+    const envPath = path.join(api, '.env');
+    const env = await fs.readFile(envPath, 'utf8');
+    await fs.writeFile(envPath, env.replace(/^DATABASE_URL=.*$/m, () => 'DATABASE_URL=' + JSON.stringify(url.href)));
+  }
+  const configuredEnv = await fs.readFile(path.join(api, '.env'));
+  const migrationBefore = await fs.readFile(path.join(api, 'prisma/migrations/20250319000000_init/migration.sql'));
+  await run('pnpm', ['install', '--ignore-scripts']);
+  await run('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], api);
+  await execa('pnpm', ['exec', 'prisma', 'db', 'execute', '--stdin', '--schema', 'prisma/schema.prisma'], {
+    cwd: api,
+    input: "INSERT INTO users (id, email, name, password) VALUES ('migration-fixture', 'preexisting@example.test', 'Preserved legacy user', 'preexisting-fixture-hash');",
+  });
+
+  // Selectively take only the reviewed role-related files from the same-preset reference.
+  const files = [
+    'apps/api/src/auth/auth.service.ts', 'apps/api/src/auth/jwt.strategy.ts', 'apps/api/src/auth/roles.guard.ts',
+    'apps/api/src/users/users.controller.ts', 'apps/api/src/users/users.module.ts', 'apps/api/scripts/create-admin.cjs',
+    'apps/api/test/app.e2e-spec.ts', 'apps/api/prisma/migrations/20250320000000_user_roles/migration.sql',
+    'packages/contracts/src/auth.ts', 'apps/web/src/app/(dashboard)/dashboard/page.tsx',
+    'apps/web/src/app/(dashboard)/dashboard/users/page.tsx', 'apps/web/src/components/dashboard-header.tsx',
+    'apps/web/src/hooks/use-users.ts', 'apps/web/src/lib/query-keys.ts',
+  ];
+  for (const file of files) {
+    await fs.mkdir(path.dirname(path.join(app, file)), { recursive: true });
+    await fs.copyFile(path.join(reference, file), path.join(app, file));
+  }
+  const schemaPath = path.join(api, 'prisma/schema.prisma');
+  const schema = await fs.readFile(schemaPath, 'utf8');
+  assert.match(schema, /^  password  String$/m);
+  await fs.writeFile(schemaPath, schema.replace(/^  password  String$/m, '  role      String   @default("USER")\n$&'));
+  const apiPackage = path.join(api, 'package.json');
+  const currentApi = JSON.parse(await fs.readFile(apiPackage, 'utf8'));
+  const referenceApi = JSON.parse(await fs.readFile(path.join(reference, 'apps/api/package.json'), 'utf8'));
+  currentApi.scripts['admin:create'] = referenceApi.scripts['admin:create'];
+  await fs.writeFile(apiPackage, JSON.stringify(currentApi, null, 2) + '\n');
+  assert.deepEqual(await fs.readFile(path.join(api, '.env')), configuredEnv);
+  assert.deepEqual(await fs.readFile(path.join(api, 'prisma/migrations/20250319000000_init/migration.sql')), migrationBefore);
+
+  await run('pnpm', ['--filter', currentApi.name, 'run', 'db:deploy']);
+  await run('pnpm', ['--filter', currentApi.name, 'run', 'db:generate']);
+  await run('node', [path.join(repo, 'bin/stackforge.js'), 'g', 'resource', 'product',
+    ...productFields.flatMap((field) => ['--field', field]), '--with-ui']);
+  await run('pnpm', ['exec', 'prisma', 'migrate', 'dev', '--name', 'verify_remediated_resource'], api);
+  for (const script of ['build', 'lint', 'typecheck']) await run('pnpm', ['run', script]);
+  await run('pnpm', ['--filter', currentApi.name, 'run', 'test:e2e']);
+  process.env.STACKFORGE_AUTHORIZATION_SMOKE = '1';
+  await verifyResourceHttp(app, api, provider, 'dashboard');
+  console.log('[remediation] PASS published v1.6.0 Dashboard', provider);
+} finally {
+  await fs.rm(base, { recursive: true, force: true });
+}
