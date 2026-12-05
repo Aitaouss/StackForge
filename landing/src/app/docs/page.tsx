@@ -8,8 +8,8 @@ export const metadata = pageMetadata("/docs");
 
 const groups = [
   { title: "Getting started", ids: ["introduction", "quick-start", "requirements", "run-local", "run-docker"] },
-  { title: "CLI and project", ids: ["non-interactive", "cli-flags", "presets", "stackforge-cli", "generated-structure"] },
-  { title: "Going live", ids: ["seo-launch", "troubleshooting"] },
+  { title: "CLI and project", ids: ["non-interactive", "cli-flags", "presets", "stackforge-cli", "resource-generation", "generated-structure"] },
+  { title: "Going live", ids: ["authorization", "security-remediation", "seo-launch", "troubleshooting"] },
 ].map(({ title, ids }) => ({
   title,
   sections: ids.flatMap((id) => documentationSections.filter((section) => section.id === id)),

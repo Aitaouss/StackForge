@@ -369,9 +369,9 @@ If \`npx stackforge doctor\` fails, use \`pnpm run doctor\` from a 1.4.2+ genera
     questions: ["What are the CLI presets?", "What is --preset minimal?"],
     answer: `**Presets** (v1.3.0+):
 
-- **dashboard** — default; apps/web + apps/api with user CRUD UI, profile, settings
+- **dashboard** — default; apps/web + apps/api with ADMIN-only user management, profile, settings
 - **minimal** — apps/web + apps/api with auth and a simple dashboard (no user admin)
-- **api** — apps/api only (no Next.js app); full NestJS API
+- **api** — apps/api only (no Next.js app); NestJS API with ADMIN-only user management
 
 Example:
 
@@ -395,6 +395,24 @@ pnpm run info
 Plain \`npx stackforge doctor\` fails because there is no npm package named \`stackforge\`. On older scaffolds use \`npx --package=create-stackforge-app@latest stackforge doctor\`.
 
 Doctor checks Node, pnpm, \`stackforge.json\`, apps paths, env, and JWT secret. Info prints manifest and dependency versions for support.`,
+  },
+  {
+    id: "resource-generation",
+    keywords: ["crud", "resource", "resource generation", "with-ui", "dry-run"],
+    questions: ["How do I generate a CRUD resource?"],
+    answer: `From a generated project root, run:
+
+\`\`\`
+pnpm exec stackforge g resource product --field name:string:required --field price:decimal:required --with-ui
+\`\`\`
+
+Dashboard and Minimal support --with-ui. API-only supports backend generation. Use --dry-run to preview and run the migration and contracts build separately. See [resource generation](/docs#resource-generation).`,
+  },
+  {
+    id: "security-remediation",
+    keywords: ["security", "advisory", "remediation", "admin", "admin:create", "jwt revocation"],
+    questions: ["How do I secure an existing deployment?"],
+    answer: "Updating the CLI alone does not patch existing generated apps. Password changes alone do not revoke issued JWTs. Review the [security advisory and remediation steps](/docs#security-remediation). For new Dashboard and API-only projects, apply migrations and provision an ADMIN with the local command in the [authorization guide](/docs#authorization).",
   },
   {
     id: "docs",

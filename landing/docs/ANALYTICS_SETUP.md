@@ -224,3 +224,7 @@ Document event names here when implemented so marketing and code stay aligned.
 7. Optional: **Part B** Search Console + custom events.
 
 **A5 is implemented** in `layout.tsx` via `@next/third-parties/google`. Set `NEXT_PUBLIC_GA_ID` in `.env.local` (local) and in your host env (production).
+
+## Current instrumentation baseline
+
+The helpers for `docs_opened`, `architecture_viewed`, and `chat_opened` are defined without active call sites. The `quick_start` install-copy source is declared but unused. Resource command copies use the normal clipboard control without a scaffold-copy event.

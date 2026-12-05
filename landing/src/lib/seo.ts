@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 
 export const siteName = "StackForge";
+export const socialImageAlt = "StackForge — Scaffold once. Generate forever. Next.js + NestJS. Full-stack CRUD generation.";
 export const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL || "https://stack-forge.aitaouss.me/",
 );
 
 export const publicPages = {
   "/": {
-    title: "StackForge CLI | Next.js & NestJS App Generator",
+    title: "StackForge — Next.js & NestJS Full-Stack Generator",
     description:
-      "Generate a Next.js and NestJS monorepo with one StackForge CLI command. Get Prisma, JWT authentication, shared Zod contracts, GitHub Actions CI, and optional Docker.",
+      "Scaffold type-safe Next.js and NestJS monorepos. Generate Prisma models, CRUD APIs, Zod contracts and dashboard interfaces with one CLI.",
   },
   "/docs": {
-    title: "Documentation — StackForge",
+    title: "StackForge Docs — Scaffolding, CRUD & CLI Reference",
     description:
-      "How to use create-stackforge-app: CLI flags, generated project structure, pnpm, Docker, and troubleshooting.",
+      "Learn to scaffold projects and generate full-stack CRUD with StackForge CLI commands. Set up SQLite or PostgreSQL, authorization, and administrator accounts.",
   },
   "/build": {
     title: "Build your command — StackForge",
@@ -42,13 +43,13 @@ export function pageMetadata(path: keyof typeof publicPages): Metadata {
       siteName,
       locale: "en_US",
       type: "website",
-      images: [{ url: image, width: 1200, height: 630, alt: "StackForge — create-stackforge-app" }],
+      images: [{ url: image, width: 1200, height: 630, alt: socialImageAlt }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [image],
+      images: [{ url: image, alt: socialImageAlt }],
     },
   };
 }

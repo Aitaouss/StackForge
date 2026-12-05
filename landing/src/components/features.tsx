@@ -66,8 +66,8 @@ export function Features() {
               </div>
             </div>
           </Feature>
-          <Feature icon={KeyRound} title="Authentication wired in" description="The API validates credentials and returns a JWT. Protected endpoints check the bearer token.">
-            <VisualRow items={["Login", "Validate", "Issue JWT", "/auth/me"]} />
+          <Feature icon={KeyRound} title="Authentication and authorization" description="New Dashboard and API-only projects check the current database role for account management. Public registration creates a USER.">
+            <VisualRow items={["JWT", "Database role", "ADMIN access"]} />
           </Feature>
           <Feature icon={Database} title="A database you choose" description="Use Prisma and the included migrations with either PostgreSQL or SQLite.">
             <div className="sf-mini-window sf-database-mini">
@@ -96,11 +96,11 @@ export function Features() {
               <p>* Web presets &nbsp; † PostgreSQL only</p>
             </div>
           </Feature>
-          <Feature icon={Terminal} title="Presets and diagnostics" description="Choose Dashboard, Minimal, or API only. Inspect any generated workspace from its root.">
+          <Feature icon={Terminal} title="Plan and generate resources" description="Add full-stack CRUD to a web preset or generate the backend alone. Preview changes before writing.">
             <div className="sf-diagnostics-mini font-mono">
-              <p><span aria-hidden>$</span> pnpm run doctor</p>
-              <p><span aria-hidden>$</span> pnpm run info</p>
-              <p>stackforge.json &nbsp; AGENTS.md</p>
+              <p><code>--dry-run</code> previews the plan</p>
+              <p>Project lock coordinates writes</p>
+              <p>Recovery journal helps recover after interruption</p>
             </div>
           </Feature>
         </div>

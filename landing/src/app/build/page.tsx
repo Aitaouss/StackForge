@@ -25,6 +25,9 @@ export default async function BuildCommandPage() {
           <a href="#generated-command" className="sf-action sf-action-muted sf-jump-output">See command <ArrowDown size={15} aria-hidden /></a>
         </div>
       </header>
+      <p className="sf-doc-related mb-6">Already have a project?{" "}
+        <Link href="/docs#resource-generation" className="sf-link">Generate a resource</Link>
+      </p>
       <CommandBuilder latestVersion={latestVersion} reservedNames={builtinModules} />
     </main>
   );

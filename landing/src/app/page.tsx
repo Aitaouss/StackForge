@@ -1,3 +1,4 @@
+import { ResourceShowcase } from "@/components/resource-showcase";
 import { Architecture } from "@/components/architecture";
 import { CliFlags } from "@/components/cli-flags";
 import { Features } from "@/components/features";
@@ -49,6 +50,7 @@ export default async function HomePage() {
         <Hero weeklyDownloads={weeklyDownloads} />
         <TechStack />
         <Features />
+        <ResourceShowcase />
         <Architecture />
         <CliFlags />
         <UsageDocs />

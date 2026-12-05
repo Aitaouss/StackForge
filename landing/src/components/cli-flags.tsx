@@ -27,7 +27,7 @@ export function CliFlags() {
     <section id="cli" className="sf-section" aria-labelledby="cli-heading">
       <div className="sf-shell">
         <SectionHeading id="cli-heading" label="CLI reference" title="Built for automation.">
-          Run the interactive wizard for a guided setup, or pass flags with <code>-y</code> for a repeatable scaffold in scripts and CI.
+          Use these flags to scaffold a project. <Link href="/docs#resource-generation" className="sf-link">See resource generation flags</Link> for an existing workspace. Run the interactive wizard for a guided setup, or pass flags with <code>-y</code> for a repeatable scaffold in scripts and CI.
         </SectionHeading>
         <div className="sf-cli-grid">
           <div className="sf-panel sf-table-panel">

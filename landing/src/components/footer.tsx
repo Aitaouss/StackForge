@@ -1,10 +1,12 @@
 import { ArrowRight, Github } from "lucide-react";
 import Link from "next/link";
 import {
+  CHANGELOG_URL,
   CLI_VERSION,
   LICENSE_URL,
   PRIMARY_INSTALL_CMD,
   RELEASE_NOTES_URL,
+  SECURITY_ADVISORY_URL,
 } from "@/data/product";
 import { BrandLogo } from "./brand-logo";
 import { CommandBlock } from "./command-block";
@@ -65,8 +67,10 @@ export function Footer() {
               <TrackedGitHubLink source="footer">GitHub</TrackedGitHubLink>
               <TrackedNpmLink source="footer">npm package</TrackedNpmLink>
               <TrackedGitHubLink source="footer" href={RELEASE_NOTES_URL}>
-                Changelog
+                Release Notes
               </TrackedGitHubLink>
+              <Link href={CHANGELOG_URL}>Changelog</Link>
+              <Link href={SECURITY_ADVISORY_URL}>Security Advisory</Link>
               <TrackedGitHubLink source="footer" href={LICENSE_URL}>
                 MIT License
               </TrackedGitHubLink>

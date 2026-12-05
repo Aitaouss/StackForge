@@ -21,41 +21,47 @@ const NAV = [
 
 export function Navbar({ stars }: { stars: number | null }) {
   const pathname = usePathname();
-  const [hash, setHash] = useState("");
+  const [activeSection, setActiveSection] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const updateHash = () => setHash(window.location.hash);
-    updateHash();
-    window.addEventListener("hashchange", updateHash);
-    return () => window.removeEventListener("hashchange", updateHash);
-  }, [pathname]);
-
-  useEffect(() => {
     if (pathname !== "/") return;
-    const sections = ["stack", "features", "architecture", "cli", "usage"]
+
+    const sections = ["stack", "features", "resource-showcase", "architecture", "cli", "usage"]
       .map((id) => document.getElementById(id));
+    const header = document.querySelector(".sf-header");
     let frame = 0;
-    function onScroll() {
+
+    function updateActiveSection() {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        const current = sections.findLast((section) => section && section.getBoundingClientRect().top <= 130);
-        setHash(current?.id && current.id !== "usage" ? "#" + current.id : "");
+        const activationLine = (header?.getBoundingClientRect().bottom ?? 0) + 24;
+        const section = sections.findLast((item) => item && item.getBoundingClientRect().top <= activationLine);
+        setActiveSection(section?.id ?? "");
       });
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("resize", updateActiveSection);
+    window.addEventListener("hashchange", updateActiveSection);
+    window.addEventListener("pageshow", updateActiveSection);
+
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("resize", updateActiveSection);
+      window.removeEventListener("hashchange", updateActiveSection);
+      window.removeEventListener("pageshow", updateActiveSection);
     };
   }, [pathname]);
 
   const links = NAV.map(({ href, label }) => {
     const section = href.startsWith("/#");
     const current = section
-      ? pathname === "/" && href === "/" + hash
+      ? pathname === "/" && href === "/#" + activeSection
       : pathname === href || (href === "/docs" && pathname === "/contributing");
     return (
       <Link
@@ -63,10 +69,7 @@ export function Navbar({ stars }: { stars: number | null }) {
         href={href}
         className="sf-nav-link"
         aria-current={current ? (section ? "location" : "page") : undefined}
-        onClick={() => {
-          setHash(section ? href.slice(1) : "");
-          setMenuOpen(false);
-        }}
+        onClick={() => setMenuOpen(false)}
       >
         {label}
       </Link>
@@ -99,7 +102,7 @@ export function Navbar({ stars }: { stars: number | null }) {
       }}
     >
       <div className="sf-shell sf-navbar">
-        <Link href="/" className="sf-brand" onClick={() => { setMenuOpen(false); setHash(""); }}>
+        <Link href="/" className="sf-brand" onClick={() => setMenuOpen(false)}>
           <BrandLogo />
           <span className="sf-nav-version">v{CLI_VERSION}</span>
         </Link>

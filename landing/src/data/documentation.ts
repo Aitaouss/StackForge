@@ -1,7 +1,11 @@
+import { AUTHORIZATION_URL, REMEDIATION_URL, RESOURCE_GUIDE_URL, SECURITY_ADVISORY_URL } from "./product";
+
 export type DocSection = {
   id: string;
   title: string;
   paragraphs?: string[];
+  notice?: string;
+  links?: { label: string; href: string }[];
   commands?: string[];
   list?: string[];
   table?: { flag: string; description: string }[];
@@ -11,6 +15,8 @@ export const documentationSections: DocSection[] = [
   {
     id: "introduction",
     title: "Introduction",
+    notice: "Updating the CLI alone does not patch existing generated applications. If your deployment includes user management, review the security advisory and remediation guide.",
+    links: [{ label: "Security advisory", href: SECURITY_ADVISORY_URL }, { label: "Existing-project remediation", href: "#security-remediation" }],
     paragraphs: [
       "create-stackforge-app scaffolds a production-ready pnpm monorepo: apps/web (Next.js 16 App Router), apps/api (NestJS), packages/contracts (shared Zod types), other shared packages, Prisma, PostgreSQL or SQLite, Tailwind + shadcn/ui, JWT auth, optional Docker, and generated CI.",
       "Generated projects include pnpm scripts for stackforge doctor and info (via create-stackforge-app as a dev dependency). Run create with npx—no global install. Node.js 18+.",
@@ -60,9 +66,9 @@ export const documentationSections: DocSection[] = [
       "Presets control how much is generated. Invalid preset names fail the CLI (no silent fallback).",
     ],
     list: [
-      "dashboard — apps/web + apps/api with user admin, profile, settings (default)",
-      "minimal — apps/web + apps/api with auth and a simple dashboard (no user CRUD UI)",
-      "api — apps/api only (no Next.js app); full REST API including users module",
+      "dashboard — apps/web + apps/api with ADMIN-only user management, profile, settings (default)",
+      "minimal — apps/web + apps/api with auth and a simple dashboard (no account-management endpoints)",
+      "api — apps/api only (no Next.js app); REST API with ADMIN-only user management",
     ],
     commands: [
       "npx create-stackforge-app@latest my-app -y --preset minimal",
@@ -123,20 +129,68 @@ export const documentationSections: DocSection[] = [
       "Run pnpm dev from the project root so packages/contracts is built and watched alongside the apps.",
     ],
     commands: [
-      "cd my-app && pnpm install",
-      "cd my-app && docker compose up -d postgres   # PostgreSQL + generated Docker only",
-      "cd my-app && pnpm run db:setup   # prisma generate + migrate (first time)",
-      "cd my-app && pnpm dev",
-      "cd my-app && pnpm run doctor",
+      "cd my-app",
+      "pnpm install",
+      "docker compose up -d postgres   # PostgreSQL + generated Docker only",
+      "pnpm run db:setup   # prisma generate + migrate (first time)",
+      "pnpm dev",
+      "pnpm run doctor",
     ],
   },
   {
     id: "run-docker",
     title: "Run the full Docker stack",
     paragraphs: [
-      "Use this path only when Docker support was generated. Compose waits for PostgreSQL and the API container applies existing migrations before startup.",
+      "Use this path only when Docker support was generated. With PostgreSQL, Compose waits for the database to be ready. The API container applies existing migrations before startup.",
     ],
-    commands: ["cd my-app && pnpm install", "cd my-app && docker compose up --build -d"],
+    commands: ["cd my-app", "pnpm install", "docker compose up --build -d"],
+  },
+  {
+    id: "resource-generation",
+    title: "Generate a resource",
+    paragraphs: [
+      "From a generated project root, run stackforge generate resource or its alias stackforge g resource. Each resource adds a Prisma model, shared Zod contracts, and authenticated NestJS list, create, read, update, and delete endpoints. With UI, it also adds a dashboard route, forms, and navigation.",
+      "Dashboard and Minimal support backend and UI generation. API-only supports backend generation. Both SQLite and PostgreSQL are supported. Decimal reads retain strings and writes use numeric inputs.",
+    ],
+    commands: [
+      ["pnpm exec stackforge g resource product", "  --field name:string:required", "  --field price:decimal:required", "  --with-ui"].join(" " + "\\" + "\n"),
+      "pnpm --filter './apps/api' exec prisma migrate dev --name add_product",
+      "pnpm --filter ./packages/contracts run build",
+    ],
+    list: [
+      "Repeat --field name:type:required for each field. Supported types are string, int (integer), float (number), and decimal. Optional fields and relationships are unsupported.",
+      "Use a singular lowercase resource name. Names such as auth, user, and health are reserved. The planner detects collisions with existing files, exports, routes, and Prisma models or mapped tables.",
+      "The generator writes project files. Run the migration and contracts build separately, using the API path for your workspace.",
+      "Writes use a project lock and a recovery journal. After an interruption, confirm no writer is active before moving a stale lock aside. Keep the journal intact and rerun the generator. If recovery is ambiguous, preserve the journal and review the reported paths.",
+    ],
+    table: [
+      { flag: "--field <definition>", description: "Add a required field. Repeat for each field." },
+      { flag: "--with-ui", description: "Generate authenticated CRUD screens for Dashboard or Minimal." },
+      { flag: "--dry-run", description: "Validate and print the plan without writing." },
+      { flag: "-c, --cwd <path>", description: "Select the generated project root. Defaults to the current directory." },
+    ],
+    links: [{ label: "Full resource generation and recovery guide", href: RESOURCE_GUIDE_URL }],
+  },
+  {
+    id: "authorization",
+    title: "Authorization and administrator setup",
+    paragraphs: [
+      "Public registration and accounts created through management start as USER. Dashboard and API-only require ADMIN for every account management endpoint. The API checks the current database role on each request.",
+      "Missing or invalid authentication returns 401. An authenticated USER denied access to management receives 403. Minimal supplies registration, login, and session retrieval and omits management, profile and password update endpoints, and local admin provisioning.",
+      "Apply database migrations before creating your first administrator. From the workspace root, replace @my-app/api with the API package name and use an interactive terminal.",
+      "Generic generated resources are shared across authenticated users. They provide neither tenant isolation nor per-record ownership.",
+    ],
+    commands: ["pnpm --filter @my-app/api admin:create"],
+    links: [{ label: "Authorization and administrator guide", href: AUTHORIZATION_URL }],
+  },
+  {
+    id: "security-remediation",
+    title: "Security updates for existing deployments",
+    paragraphs: [
+      "Upgrading create-stackforge-app alone does not patch previously generated applications. For affected deployments, restrict management routes and direct API access, back up the app and database, apply the additive role migration, merge the authorization changes, and verify deployed permissions over HTTP before restoring access.",
+      "Changing passwords alone does not revoke previously issued JWTs. If existing tokens must be invalidated, coordinate a signing-secret rotation across API instances and require users to sign in again.",
+    ],
+    links: [{ label: "Public security advisory", href: SECURITY_ADVISORY_URL }, { label: "Existing-project remediation guide", href: REMEDIATION_URL }, { label: "Authorization guide", href: AUTHORIZATION_URL }],
   },
   {
     id: "seo-launch",

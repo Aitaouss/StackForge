@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "StackForge — create-stackforge-app";
+import { socialImageAlt } from "@/lib/seo";
+
+export const alt = socialImageAlt;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -33,21 +35,13 @@ export default async function OpenGraphImage() {
           alt=""
           style={{ marginLeft: -20, marginBottom: 20 }}
         />
-        <div
-          style={{
-            fontSize: 28,
-            fontWeight: 600,
-            color: "#6ee7b7",
-            marginBottom: 16,
-          }}
-        >
-          create-stackforge-app
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -3 }}>
+          <div>Scaffold once.</div>
+          <div style={{ color: "#10B981" }}>Generate forever.</div>
         </div>
-        <div style={{ fontSize: 56, fontWeight: 700, lineHeight: 1.15, maxWidth: 900 }}>
-          Ship full-stack monorepos with shared contracts
-        </div>
-        <div style={{ fontSize: 26, marginTop: 28, color: "#a1a1aa", maxWidth: 820 }}>
-          Next.js · NestJS · Prisma · Zod contracts · Docker · presets · CI
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 34, fontSize: 28, color: "#a1a1aa" }}>
+          <div>Next.js + NestJS</div>
+          <div>Full-stack CRUD generation</div>
         </div>
       </div>
     ),

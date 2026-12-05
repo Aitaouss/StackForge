@@ -32,6 +32,7 @@ export const contributingSections: ContributingSection[] = [
     commands: ["cd landing", "pnpm install", "pnpm dev", "pnpm run lint", "pnpm run build"],
     list: [
       "Home: product overview, CLI demo, npm downloads",
+      "/build: scaffold command builder",
       "/docs: user documentation",
       "/contributing: this page (maintainers)",
       "StackForge Assistant: local knowledge base, no external API",

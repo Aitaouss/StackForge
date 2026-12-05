@@ -34,7 +34,7 @@ const presets: SegmentOption<Preset>[] = [
   {
     value: "dashboard",
     label: "Dashboard",
-    description: "Full web dashboard and user admin.",
+    description: "Full web dashboard and ADMIN-only user management.",
     icon: <LayoutDashboard size={16} aria-hidden />,
   },
   {

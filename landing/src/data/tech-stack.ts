@@ -26,7 +26,7 @@ export const STACK_GROUPS = [
 ] as const;
 
 export const PRESET_DETAILS = {
-  dashboard: { name: "Dashboard", description: "Next.js and NestJS with authentication UI, user administration, and profile and settings pages." },
+  dashboard: { name: "Dashboard", description: "Next.js and NestJS with authentication UI, ADMIN-only user administration, and profile and settings pages." },
   minimal: { name: "Minimal", description: "Next.js and NestJS with sign-in, registration, and a simple dashboard." },
-  api: { name: "API only", description: "NestJS with REST authentication and user management, with no Next.js frontend." },
+  api: { name: "API only", description: "NestJS with REST authentication and ADMIN-only user management, with no Next.js frontend." },
 } as const;

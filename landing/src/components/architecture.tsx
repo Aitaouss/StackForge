@@ -216,7 +216,7 @@ export function Architecture() {
     <section id="architecture" className="sf-section sf-architecture" aria-labelledby="architecture-heading">
       <div className="sf-shell">
         <SectionHeading id="architecture-heading" label="Architecture explorer" title="Understand your architecture before you build.">
-          Switch presets to see what StackForge generates. Select a node to open a related source file.
+          Explore published v1.7.0 scaffolds by preset. Select a node to open a related source file.
         </SectionHeading>
         <div className="sf-arch-preset">
           <SegmentedControl

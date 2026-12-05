@@ -1,6 +1,6 @@
 import type { Preset } from "@/lib/build-create-command";
 
-// Excerpts from v1.6.0 scaffolds generated with PostgreSQL and Docker enabled.
+// Excerpts from v1.7.0 scaffolds generated with PostgreSQL and Docker enabled.
 export type WorkspaceFile = { path: string; source: string; excerpt?: true };
 
 export const LOGIN_SCHEMA = `export const loginInputSchema = z.object({
@@ -14,6 +14,7 @@ export const PRISMA_MODEL = `model User {
   id        String   @id @default(uuid())
   name      String
   email     String   @unique
+  role      String   @default("USER")
   password  String
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -55,6 +56,7 @@ model User {
   id        String   @id @default(uuid())
   name      String
   email     String   @unique
+  role      String   @default("USER")
   password  String
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -63,7 +65,13 @@ model User {
   { path: "packages/contracts/src/index.ts", source: `export * from './auth';
 export * from './users';
 export * from './common';` },
-  { path: "packages/contracts/src/auth.ts", excerpt: true, source: `export const loginInputSchema = z.object({
+  { path: "packages/contracts/src/auth.ts", excerpt: true, source: `export const userRoleSchema = z.enum(['USER', 'ADMIN']);
+export type UserRole = z.infer<typeof userRoleSchema>;
+export const authUserSchema = userPublicSchema.extend({ role: userRoleSchema });
+
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const loginInputSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
@@ -204,19 +212,46 @@ const webFiles: WorkspaceFile[] = [
 ];
 
 const dashboardFiles: WorkspaceFile[] = [
-  { path: "apps/web/src/app/(dashboard)/dashboard/page.tsx", excerpt: true, source: `export default function DashboardPage() {
-  const { user: currentUser, isLoading: authLoading } = useAuth();
+  { path: "apps/web/src/app/(dashboard)/dashboard/page.tsx", source: `'use client';
+
+import { useAuth } from '@/contexts/auth-context';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <p className="text-sm text-muted-foreground">
+          Manage your account and access your workspace resources.
+        </p>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Signed in as</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="font-medium">{user?.name ?? '—'}</p>
+          <p className="text-sm text-muted-foreground">{user?.email ?? '—'}</p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}` },
+  { path: "apps/web/src/app/(dashboard)/dashboard/users/page.tsx", excerpt: true, source: `export default function UsersPage() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <p role="status" className="px-4 py-8">Checking access…</p>;
+  if (user?.role !== 'ADMIN') return <AccessDenied />;
+  return <UserManagement key={user.id} currentUserId={user.id} />;
+}
+
+function UserManagement({ currentUserId }: { currentUserId: string }) {
   const deleteUser = useDeleteUserMutation();
   const [panel, setPanel] = useState<PanelState>({ mode: 'closed' });
   const {
-    data: users = [],
-    isLoading: loading,
-    isError,
-  } = useUsersQuery(!authLoading);
-  const [query, setQuery] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('createdAt');
-  const [sortAsc, setSortAsc] = useState(false);
-` },
+    data: users = [],` },
   { path: "apps/web/src/app/(dashboard)/dashboard/profile/page.tsx", excerpt: true, source: `'use client';
 
 import { useState } from 'react';
@@ -245,7 +280,6 @@ function ProfileForm({ user }: { user: AuthUser }) {
 const minimalFiles: WorkspaceFile[] = [
   { path: "apps/web/src/app/(dashboard)/dashboard/page.tsx", source: `'use client';
 
-
 import { useAuth } from '@/contexts/auth-context';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -257,8 +291,7 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
-          Your StackForge minimal app is ready — extend it with{' '}
-          <code className="rounded bg-muted px-1">stackforge add</code> in a future release.
+          Manage your account and access your workspace resources.
         </p>
       </div>
       <Card>
@@ -279,7 +312,7 @@ const presetFiles: Record<Preset, WorkspaceFile[]> = {
   dashboard: [
     { path: "stackforge.json", source: `{
   "schemaVersion": 2,
-  "stackforgeVersion": "1.6.0",
+  "stackforgeVersion": "1.7.0",
   "preset": "dashboard",
   "database": "postgresql",
   "docker": true,
@@ -294,9 +327,59 @@ const presetFiles: Record<Preset, WorkspaceFile[]> = {
     "web": true
   }
 }` },
+    { path: "README.md", excerpt: true, source: `# workbench
+
+A full-stack application generated by create-stackforge-app.
+
+**Preset:** \`dashboard\`
+
+## Stack
+
+- **Web:** [Next.js](https://nextjs.org/) (App Router) + TypeScript + Tailwind CSS + shadcn/ui
+- **API:** [NestJS](https://nestjs.com/) + TypeScript + Prisma + JWT
+- **Database:** PostgreSQL
+- **Contracts:** shared Zod schemas and types (\`packages/contracts\`)
+- **HTTP Client:** Axios
+- **Package Manager:** pnpm (workspace monorepo)
+- **Containerization:** Docker Compose` },
+    { path: "package.json", excerpt: true, source: `{
+  "name": "workbench",
+  "version": "1.0.0",
+  "description": "A full-stack application generated by create-stackforge-app.",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "postinstall": "pnpm --filter ./apps/api exec prisma generate",
+    "predev": "pnpm --filter ./packages/contracts run build && pnpm --filter ./apps/api exec prisma generate",` },
+    { path: "apps/api/src/auth/roles.guard.ts", source: `import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { UserRole } from '@workbench/contracts';
+
+const ROLE = Symbol('required-role');
+export const RequireRole = (role: UserRole) => SetMetadata(ROLE, role);
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const role = this.reflector.getAllAndOverride<UserRole>(ROLE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const { user } = context.switchToHttp().getRequest<{ user?: { role: UserRole } }>();
+    return role !== undefined && user?.role === role;
+  }
+}` },
+    { path: "apps/api/src/users/users.controller.ts", excerpt: true, source: `@ApiTags('users')
+@Controller('users')
+@RequireRole('ADMIN')
+@UseGuards(AuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class UsersController {` },
     { path: "AGENTS.md", excerpt: true, source: `# workbench — agent guide
 
-Generated by **create-stackforge-app** v1.6.0 (preset: **dashboard**).
+Generated by **create-stackforge-app** v1.7.0 (preset: **dashboard**).
 
 ## Architecture
 
@@ -310,9 +393,91 @@ Shared packages live under \`packages/\` (\`contracts\`, \`eslint-config\`, \`ty
 Project metadata: \`stackforge.json\` (schemaVersion **2**).` },
   ],
   minimal: [
+    { path: "apps/api/src/auth/dto/login.dto.ts", source: `import { createZodDto } from 'nestjs-zod';
+import { loginInputSchema } from '@workbench-minimal/contracts';
+
+export class LoginDto extends createZodDto(loginInputSchema) {}` },
+    { path: "docker-compose.yml", source: `services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: workbench-minimal-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    ports:
+      - "\${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: workbench-minimal-api
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app?sslmode=disable
+      JWT_SECRET: e4f9b8770f2cf0b2d2228aadc0f770dd8ed45e29257aba2a74809e711ff70936
+      PORT: 3001
+      FRONTEND_URL: \${FRONTEND_URL:-http://localhost:3002}
+    ports:
+      - "\${API_PORT:-3001}:3001"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    command: >
+      sh -c "pnpm --filter ./apps/api run db:deploy && pnpm --filter ./apps/api run start:prod"
+
+
+  prisma-studio:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: studio
+    container_name: workbench-minimal-prisma-studio
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app?sslmode=disable
+      PGSSLMODE: disable
+    ports:
+      - "127.0.0.1:\${PRISMA_STUDIO_PORT:-5555}:5555"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:3001
+        - NEXT_PUBLIC_SITE_URL=\${NEXT_PUBLIC_SITE_URL:-}
+    container_name: workbench-minimal-web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      PORT: 3002
+    ports:
+      - "\${WEB_PORT:-3002}:3002"
+    depends_on:
+      - api
+
+
+
+volumes:
+  postgres_data:` },
     { path: "stackforge.json", source: `{
   "schemaVersion": 2,
-  "stackforgeVersion": "1.6.0",
+  "stackforgeVersion": "1.7.0",
   "preset": "minimal",
   "database": "postgresql",
   "docker": true,
@@ -327,9 +492,33 @@ Project metadata: \`stackforge.json\` (schemaVersion **2**).` },
     "web": true
   }
 }` },
+    { path: "README.md", excerpt: true, source: `# workbench-minimal
+
+A full-stack application generated by create-stackforge-app.
+
+**Preset:** \`minimal\`
+
+## Stack
+
+- **Web:** [Next.js](https://nextjs.org/) (App Router) + TypeScript + Tailwind CSS + shadcn/ui
+- **API:** [NestJS](https://nestjs.com/) + TypeScript + Prisma + JWT
+- **Database:** PostgreSQL
+- **Contracts:** shared Zod schemas and types (\`packages/contracts\`)
+- **HTTP Client:** Axios
+- **Package Manager:** pnpm (workspace monorepo)
+- **Containerization:** Docker Compose` },
+    { path: "package.json", excerpt: true, source: `{
+  "name": "workbench-minimal",
+  "version": "1.0.0",
+  "description": "A full-stack application generated by create-stackforge-app.",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "postinstall": "pnpm --filter ./apps/api exec prisma generate",
+    "predev": "pnpm --filter ./packages/contracts run build && pnpm --filter ./apps/api exec prisma generate",` },
     { path: "AGENTS.md", excerpt: true, source: `# workbench-minimal — agent guide
 
-Generated by **create-stackforge-app** v1.6.0 (preset: **minimal**).
+Generated by **create-stackforge-app** v1.7.0 (preset: **minimal**).
 
 ## Architecture
 
@@ -343,9 +532,13 @@ Shared packages live under \`packages/\` (\`contracts\`, \`eslint-config\`, \`ty
 Project metadata: \`stackforge.json\` (schemaVersion **2**).` },
   ],
   api: [
+    { path: "apps/api/src/auth/dto/login.dto.ts", source: `import { createZodDto } from 'nestjs-zod';
+import { loginInputSchema } from '@workbench-api/contracts';
+
+export class LoginDto extends createZodDto(loginInputSchema) {}` },
     { path: "stackforge.json", source: `{
   "schemaVersion": 2,
-  "stackforgeVersion": "1.6.0",
+  "stackforgeVersion": "1.7.0",
   "preset": "api",
   "database": "postgresql",
   "docker": true,
@@ -360,9 +553,59 @@ Project metadata: \`stackforge.json\` (schemaVersion **2**).` },
     "web": false
   }
 }` },
+    { path: "README.md", excerpt: true, source: `# workbench-api
+
+A full-stack application generated by create-stackforge-app.
+
+**Preset:** \`api\`
+
+## Stack
+
+- **API:** [NestJS](https://nestjs.com/) + TypeScript + Prisma + JWT
+- **Database:** PostgreSQL
+- **Contracts:** shared Zod schemas and types (\`packages/contracts\`)
+- **HTTP Client:** Axios
+- **Package Manager:** pnpm (workspace monorepo)
+- **Containerization:** Docker Compose
+` },
+    { path: "package.json", excerpt: true, source: `{
+  "name": "workbench-api",
+  "version": "1.0.0",
+  "description": "A full-stack application generated by create-stackforge-app.",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "postinstall": "pnpm --filter ./apps/api exec prisma generate",
+    "predev": "pnpm --filter ./packages/contracts run build && pnpm --filter ./apps/api exec prisma generate",` },
+    { path: "apps/api/src/auth/roles.guard.ts", source: `import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { UserRole } from '@workbench-api/contracts';
+
+const ROLE = Symbol('required-role');
+export const RequireRole = (role: UserRole) => SetMetadata(ROLE, role);
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const role = this.reflector.getAllAndOverride<UserRole>(ROLE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const { user } = context.switchToHttp().getRequest<{ user?: { role: UserRole } }>();
+    return role !== undefined && user?.role === role;
+  }
+}` },
+    { path: "apps/api/src/users/users.controller.ts", excerpt: true, source: `@ApiTags('users')
+@Controller('users')
+@RequireRole('ADMIN')
+@UseGuards(AuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class UsersController {` },
     { path: "AGENTS.md", excerpt: true, source: `# workbench-api — agent guide
 
-Generated by **create-stackforge-app** v1.6.0 (preset: **api**).
+Generated by **create-stackforge-app** v1.7.0 (preset: **api**).
 
 ## Architecture
 
@@ -424,8 +667,22 @@ Project metadata: \`stackforge.json\` (schemaVersion **2**).` },
 export function workspaceFiles(preset: Preset): WorkspaceFile[] {
   return [
     ...presetFiles[preset],
-    ...sharedFiles.filter((file) => preset !== "api" || !["docker-compose.yml", ".github/workflows/ci.yml"].includes(file.path)),
-    ...(preset === "api" ? [] : webFiles),
+    ...sharedFiles.filter((file) => !presetFiles[preset].some(({ path }) => path === file.path)),
+    ...(preset === "api" ? [] : webFiles.filter((file) => !presetFiles[preset].some(({ path }) => path === file.path))),
     ...(preset === "dashboard" ? dashboardFiles : preset === "minimal" ? minimalFiles : []),
   ];
 }
+
+export const PRODUCT_MODEL = `model Product {
+  id        String   @id @default(uuid())
+  name     String
+  price     Decimal
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("products")
+}`;
+export const PRODUCT_CONTRACT = `export const createProductInputSchema = z.object({
+  name: z.string().min(1),
+  price: z.number(),
+});`;

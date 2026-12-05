@@ -25,13 +25,13 @@ export function Hero({ weeklyDownloads }: { weeklyDownloads: number | null }) {
           <ArrowUpRight size={13} aria-hidden />
         </TrackedNpmLink>
         <h1 id="hero-heading" className="sf-hero-title">
-          From one command to a{" "}
-          <span className="whitespace-nowrap">full-stack</span> application.
+          Scaffold once.{" "}
+          <span className="sf-hero-accent">Generate forever.</span>
         </h1>
         <p className="sf-lead">
-          Scaffold a type-safe Next.js and NestJS application with
-          authentication, a database, shared contracts, and development tooling.
+          Generate complete Next.js and NestJS applications, then build new full-stack features with a single command.
         </p>
+        <p className="mt-3 text-sm text-[var(--secondary)]">Open source. Type-safe. Your code, your architecture.</p>
         <CommandBlock
           command={PRIMARY_INSTALL_CMD}
           className="sf-hero-command"
@@ -45,6 +45,9 @@ export function Hero({ weeklyDownloads }: { weeklyDownloads: number | null }) {
             Read the docs
           </Link>
         </div>
+        <Link href="#resource-showcase" className="sf-link mt-4 inline-flex items-center gap-2 text-sm">
+          See full-stack CRUD generation <ArrowRight size={15} aria-hidden />
+        </Link>
         <div className="sf-hero-meta">
           <TrackedGitHubLink source="hero" href={LICENSE_URL}>
             <Scale size={14} aria-hidden /> MIT License
