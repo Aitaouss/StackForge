@@ -22,7 +22,7 @@ An opinionated CLI for generating typed, production-ready pnpm monorepos with Ne
 
 <br />
 
-[![StackForge Command Builder showing scaffold options and a generated command](docs/images/stackforge-command-builder.png)](https://stack-forge.aitaouss.me/build)
+[![StackForge homepage and Command Builder showing scaffold options, a generated command, and setup steps](docs/images/stackforge-command-builder.png)](https://stack-forge.aitaouss.me/build)
 
 <sub>Click the preview to open the Command Builder.</sub>
 
