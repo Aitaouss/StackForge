@@ -228,3 +228,12 @@ Document event names here when implemented so marketing and code stay aligned.
 ## Current instrumentation baseline
 
 The helpers for `docs_opened`, `architecture_viewed`, and `chat_opened` are defined without active call sites. The `quick_start` install-copy source is declared but unused. Resource command copies use the normal clipboard control without a scaffold-copy event.
+
+## Resource Builder events
+
+| Event | Trigger | Parameters |
+| --- | --- | --- |
+| `resource_builder_opened` | Once per visit to `/build/resource` | None |
+| `resource_command_copied` | Successful clipboard write from the valid generated-command panel | `preset` (dashboard, minimal, api), `with_ui` (boolean), `dry_run` (boolean), `field_count_bucket` (0, 1, 2-4, 5+) |
+
+Register these four copy parameters as event-scoped GA4 custom dimensions where reporting requires them. Field counts use explicitly configured rows. A default post with no configured rows reports bucket `0`. Failed copies, invalid configurations, and follow-up instruction copies produce no resource copy event. Names, paths, commands, and validation errors are excluded.

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { builtinModules } from "node:module";
 import Link from "next/link";
+import { BuilderModeNav } from "@/components/builder-mode-nav";
 import { CommandBuilder } from "@/components/command-builder";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CLI_VERSION } from "@/data/product";
@@ -25,6 +26,7 @@ export default async function BuildCommandPage() {
           <a href="#generated-command" className="sf-action sf-action-muted sf-jump-output">See command <ArrowDown size={15} aria-hidden /></a>
         </div>
       </header>
+      <BuilderModeNav active="/build" />
       <p className="sf-doc-related mb-6">Already have a project?{" "}
         <Link href="/docs#resource-generation" className="sf-link">Generate a resource</Link>
       </p>

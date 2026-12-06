@@ -13,6 +13,8 @@ type AnalyticsEvent =
   | "click_npm"
   | "click_github"
   | "install_command_copied"
+  | "resource_builder_opened"
+  | "resource_command_copied"
   | "builder_command_copied"
   | "command_builder_opened"
   | "preset_selected"
@@ -84,4 +86,20 @@ export function trackArchitectureViewed() {
 
 export function trackChatOpened() {
   trackEvent("chat_opened");
+}
+
+export function trackResourceBuilderOpened() {
+  trackEvent("resource_builder_opened");
+}
+
+export function trackResourceCommandCopy(
+  preset: ProjectPreset,
+  withUi: boolean,
+  dryRun: boolean,
+  fieldCount: number,
+) {
+  const bucket = fieldCount >= 5 ? "5+" : fieldCount >= 2 ? "2-4" : fieldCount === 1 ? "1" : "0";
+  trackEvent("resource_command_copied", {
+    preset, with_ui: withUi, dry_run: dryRun, field_count_bucket: bucket,
+  });
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { siteName, siteUrl } from "@/lib/seo";
+import { ResourceBuilderVisit } from "@/components/resource-builder-visit";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { StackForgeChatbot } from "@/components/chatbot/stackforge-chatbot";
@@ -57,6 +58,7 @@ export default async function RootLayout({
         <Footer />
         <StackForgeChatbot />
         {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
+        {gaId ? <ResourceBuilderVisit /> : null}
       </body>
     </html>
   );

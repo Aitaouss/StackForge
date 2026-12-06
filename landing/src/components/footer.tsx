@@ -59,6 +59,7 @@ export function Footer() {
               <p>Build</p>
               <Link href="/docs">Documentation</Link>
               <Link href="/build">Command Builder</Link>
+              <Link href="/build/resource">Resource Builder</Link>
               <Link href="/#cli">CLI Reference</Link>
               <Link href="/contributing">Contributing</Link>
             </div>

@@ -85,6 +85,7 @@ export function ResourceShowcase() {
         <div className="mt-5 space-y-2 text-sm text-[var(--secondary)]">
           <p>Dashboard and Minimal support backend and UI generation. API-only supports backend generation. Both SQLite and PostgreSQL are supported.</p>
           <p>Resource generation writes project files. Apply the database migration and build the shared contracts separately.</p>
+          <Link href="/build/resource" className="sf-action sf-action-primary mr-3">Open Resource Builder</Link>
           <Link href="/docs#resource-generation" className="sf-link inline-block">Migration and contracts-build instructions</Link>
         </div>
       </div>

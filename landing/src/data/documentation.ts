@@ -169,7 +169,7 @@ export const documentationSections: DocSection[] = [
       { flag: "--dry-run", description: "Validate and print the plan without writing." },
       { flag: "-c, --cwd <path>", description: "Select the generated project root. Defaults to the current directory." },
     ],
-    links: [{ label: "Full resource generation and recovery guide", href: RESOURCE_GUIDE_URL }],
+    links: [{ label: "Open Resource Builder", href: "/build/resource" }, { label: "Full resource generation and recovery guide", href: RESOURCE_GUIDE_URL }],
   },
   {
     id: "authorization",

@@ -22,6 +22,10 @@ export const publicPages = {
     description:
       "Configure create-stackforge-app options and copy a ready-to-run npx or pnpm dlx command for your stack.",
   },
+  "/build/resource": {
+    title: "Resource Builder — StackForge",
+    description: "Build StackForge CLI commands for Prisma models, NestJS CRUD APIs, Zod contracts and optional dashboard interfaces. Configure your resource visually.",
+  },
   "/contributing": {
     title: "Contributing — StackForge",
     description: "How to develop the create-stackforge-app CLI and the StackForge landing site.",

@@ -15,6 +15,7 @@ const NAV = [
   { href: "/#features", label: "Features" },
   { href: "/#architecture", label: "Architecture" },
   { href: "/build", label: "Command Builder" },
+  { href: "/build/resource", label: "Resource Builder" },
   { href: "/#cli", label: "CLI Reference" },
   { href: "/docs", label: "Docs" },
 ] as const;
