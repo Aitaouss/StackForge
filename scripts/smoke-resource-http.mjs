@@ -3,11 +3,9 @@ import { createServer } from "node:net";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import execa from "execa";
 import fs from "fs-extra";
-import { renderContractsFile } from "../dist/src/resource/codegen/contracts.js";
-import { resolveFields } from "../dist/src/resource/fields.js";
-import { resourceNaming } from "../dist/src/resource/naming.js";
 
 export const productFields = [
   "name:string:required",
@@ -16,8 +14,12 @@ export const productFields = [
   "price:decimal:required",
 ];
 
-export async function writeWireFixture(appDir) {
+export async function writeWireFixture(appDir, cliRoot = fileURLToPath(new URL("../", import.meta.url))) {
   // Exercise the opt-in renderer only in the disposable smoke project.
+  const load = file => import(pathToFileURL(path.join(cliRoot, "dist/src/resource", file)).href);
+  const [{ renderContractsFile }, { resolveFields }, { resourceNaming }] = await Promise.all([
+    load("codegen/contracts.js"), load("fields.js"), load("naming.js"),
+  ]);
   await fs.writeFile(path.join(appDir, "packages/contracts/src/products.ts"),
     renderContractsFile({
       naming: resourceNaming("product"),
@@ -26,7 +28,7 @@ export async function writeWireFixture(appDir) {
     }));
 }
 
-function availablePort() {
+export function availablePort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once("error", reject);

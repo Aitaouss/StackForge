@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
 import execa from "execa";
 import fs from "fs-extra";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
-import { linkLocalCreateStackforgeApp } from "./smoke-link-local-cli.mjs";
+import { installSmokeCli, linkLocalCreateStackforgeApp } from "./smoke-link-local-cli.mjs";
 
-import { productFields, verifyResourceHttp, writeWireFixture } from "./smoke-resource-http.mjs";
+import { availablePort, productFields, verifyResourceHttp, writeWireFixture } from "./smoke-resource-http.mjs";
 
 const provider = process.argv[2] ?? "sqlite";
 const preset = process.argv[3] ?? "dashboard";
@@ -61,13 +62,9 @@ console.log(`\n[smoke:resource] temp dir: ${tmpRoot}\n`);
 
 try {
   const candidate = process.env.STACKFORGE_CANDIDATE_TARBALL;
-  let scaffoldBin = path.join(repoRoot, "bin/create-stackforge-app.js");
-  if (candidate) {
-    const installRoot = path.join(tmpRoot, "candidate");
-    await fs.ensureDir(installRoot);
-    await execa("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", path.resolve(candidate)], { cwd: installRoot });
-    scaffoldBin = path.join(installRoot, "node_modules/create-stackforge-app/bin/create-stackforge-app.js");
-  }
+  const cliRoot = candidate ? await installSmokeCli(candidate, path.join(tmpRoot, "candidate")) : repoRoot;
+  const scaffoldBin = path.join(cliRoot, "bin/create-stackforge-app.js");
+  const withUi = Boolean(candidate) && preset !== "api";
   await execa(
     "node",
     [
@@ -106,6 +103,13 @@ try {
 
   console.log("[smoke:resource] pnpm install…");
   await execa("pnpm", ["install"], { cwd: appDir, stdio: "inherit" });
+  if (candidate) {
+    const version = (await fs.readJson(path.join(cliRoot, "package.json"))).version;
+    for (const bin of ["create-stackforge-app", "stackforge"]) {
+      const result = await execa("pnpm", ["exec", bin, "--version"], { cwd: appDir });
+      assert.equal(result.stdout, version);
+    }
+  }
 
   if (process.env.STACKFORGE_AUTHORIZATION_SMOKE === "1") {
     const migration = path.join(apiDir, "prisma/migrations/20250320000000_user_roles");
@@ -225,12 +229,34 @@ try {
     throw new Error("note generation failed");
   }
 
-  const product = await stackforge(
-    ["g", "resource", "product", ...productFields.flatMap((field) => ["--field", field])],
-    appDir,
-  );
+  const productArgs = ["g", "resource", "product", ...productFields.flatMap((field) => ["--field", field]),
+    ...(withUi ? ["--with-ui"] : [])];
+  if (candidate) {
+    const before = await readTrackedModifySnapshots(appDir);
+    const preview = await stackforge([...productArgs, "--dry-run"], appDir, { inherit: false });
+    assert.equal(preview.exitCode, 0, preview.stderr);
+    if (withUi) assert.match(preview.stdout, /dashboard\/products\/page\.tsx/);
+    await assertSnapshotsUnchanged(appDir, before);
+  }
+  const product = await stackforge(productArgs, appDir);
   if (product.exitCode !== 0) throw new Error("product generation failed");
-  await writeWireFixture(appDir);
+  if (!withUi) await writeWireFixture(appDir, cliRoot);
+  if (candidate) {
+    const before = await readTrackedModifySnapshots(appDir);
+    const duplicate = await stackforge(productArgs, appDir, { inherit: false });
+    assert.equal(duplicate.exitCode, 1);
+    assert.match(duplicate.stderr, /already registered|already export/);
+    await assertSnapshotsUnchanged(appDir, before);
+  }
+  if (withUi) {
+    for (const [name, fields] of [
+      ["category", ["label:string:required"]],
+      ["inventory", ["available:integer:required", "cost:decimal:required"]],
+    ]) {
+      const result = await stackforge(["g", "resource", name, ...fields.flatMap(field => ["--field", field]), "--with-ui"], appDir);
+      assert.equal(result.exitCode, 0);
+    }
+  }
 
   console.log("[smoke:resource] prisma generate + migrate after generator…");
   await execa("pnpm", ["exec", "prisma", "generate"], {
@@ -300,6 +326,35 @@ try {
 
   await execa("pnpm", ["run", "build"], { cwd: apiDir, stdio: "inherit" });
   await verifyResourceHttp(appDir, apiDir, provider, preset);
+  if (withUi) {
+    const webDir = path.join(appDir, "apps/web");
+    const apiPort = await availablePort();
+    let webPort;
+    do {
+      webPort = await availablePort();
+    } while (webPort === apiPort);
+    const apiOrigin = `http://127.0.0.1:${apiPort}`;
+    const webOrigin = `http://127.0.0.1:${webPort}`;
+    for (const step of ["lint", "typecheck", "build"]) {
+      await execa("pnpm", ["run", step], {
+        cwd: webDir, stdio: "inherit",
+        env: { NEXT_PUBLIC_API_URL: apiOrigin },
+      });
+    }
+    const browser = path.join(__dirname, "smoke-resource-browser.mjs");
+    const runBrowser = admin => execa(process.execPath, [browser, appDir], {
+      stdio: "inherit",
+      env: {
+        STACKFORGE_BROWSER_ADMIN: admin ? "1" : "0",
+        STACKFORGE_SCREENSHOTS: path.join(tmpRoot, "screenshots"),
+        STACKFORGE_BROWSER_API_ORIGIN: apiOrigin,
+        STACKFORGE_BROWSER_WEB_ORIGIN: webOrigin,
+      },
+    });
+    await runBrowser(false);
+    if (preset === "dashboard") await runBrowser(true);
+    console.log("[smoke:resource] Chromium PASS", provider, preset);
+  }
 
   console.log("\n[smoke:resource] PASS\n");
 } catch (err) {

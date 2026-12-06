@@ -5,13 +5,14 @@ import net from 'node:net';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { linkLocalCreateStackforgeApp } from './smoke-link-local-cli.mjs';
+import { installSmokeCli, linkLocalCreateStackforgeApp } from './smoke-link-local-cli.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'stackforge-docker-smoke-'));
 const appName = 'smoke-docker-postgresql';
 const appDir = path.join(tmpRoot, appName);
+const candidate = process.env.STACKFORGE_CANDIDATE_TARBALL;
 
 async function reserveFreePort() {
   return new Promise((resolve, reject) => {
@@ -51,6 +52,7 @@ const ports = {
 
 const composeEnv = {
   ...process.env,
+  COMPOSE_PROJECT_NAME: path.basename(tmpRoot).toLowerCase(),
   POSTGRES_PORT: String(ports.postgres),
   API_PORT: String(ports.api),
   PRISMA_STUDIO_PORT: String(ports.studio),
@@ -134,10 +136,11 @@ console.log(`\n[docker-smoke] temp dir: ${tmpRoot}`);
 console.log(`[docker-smoke] host ports: ${JSON.stringify(ports)}\n`);
 
 try {
+  const cliRoot = candidate ? await installSmokeCli(candidate, path.join(tmpRoot, 'candidate')) : repoRoot;
   await execa(
     'node',
     [
-      path.join(repoRoot, 'bin/create-stackforge-app.js'),
+      path.join(cliRoot, 'bin/create-stackforge-app.js'),
       appName,
       '-y',
       '--docker',
@@ -152,7 +155,7 @@ try {
     { cwd: repoRoot, stdio: 'inherit' },
   );
 
-  await linkLocalCreateStackforgeApp(appDir, repoRoot);
+  await linkLocalCreateStackforgeApp(appDir, repoRoot, candidate);
 
   console.log('[docker-smoke] pnpm install (create lockfile)…');
   await execa('pnpm', ['install'], { cwd: appDir, stdio: 'inherit' });
@@ -169,6 +172,7 @@ try {
   }
 
   await waitForOk(`http://127.0.0.1:${ports.studio}`);
+  await waitForOk(`http://127.0.0.1:${ports.web}/login`);
 
   const dmmf = await studioRequest(0, 'getDMMF', null);
   const schemaHash = dmmf?.payload?.data?.schemaHash;

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import execa from 'execa';
 import { productFields, verifyResourceHttp } from './smoke-resource-http.mjs';
+import { installSmokeCli } from './smoke-link-local-cli.mjs';
 
 const [tarball, provider = 'sqlite'] = process.argv.slice(2);
 assert.ok(tarball && ['sqlite', 'postgresql'].includes(provider), 'Pass the published v1.6.0 tarball and database provider.');
@@ -21,19 +22,40 @@ const api = path.join(app, 'apps/api');
 const run = (command, args, cwd = app) => execa(command, args, { cwd, stdio: 'inherit' });
 
 try {
-  const installed = path.join(base, 'pinned');
-  await fs.mkdir(installed);
-  await run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', path.resolve(tarball)], installed);
-  const published = path.join(installed, 'node_modules/create-stackforge-app');
+  const published = await installSmokeCli(tarball, path.join(base, 'pinned'));
   const pkg = JSON.parse(await fs.readFile(path.join(published, 'package.json'), 'utf8'));
   assert.equal(pkg.version, '1.6.0');
+  const candidate = process.env.STACKFORGE_CANDIDATE_TARBALL;
+  const cliRoot = candidate ? await installSmokeCli(candidate, path.join(base, 'candidate')) : repo;
   for (const [destination, bin] of [
     ['old', path.join(published, 'bin/create-stackforge-app.js')],
-    ['reference', path.join(repo, 'bin/create-stackforge-app.js')],
+    ['reference', path.join(cliRoot, 'bin/create-stackforge-app.js')],
   ]) {
     const target = path.join(base, destination);
     await fs.mkdir(target);
     await run('node', [bin, workspace, '-y', '--no-install', '--no-docker', '-p', 'dashboard', '-d', provider, '-c', target], base);
+  }
+  if (candidate) {
+    const minimal = path.join(base, 'legacy-minimal');
+    await run('node', [path.join(published, 'bin/create-stackforge-app.js'), 'legacy-minimal',
+      '-y', '--no-install', '--no-docker', '-p', 'minimal', '-d', provider, '-c', base], base);
+    for (const [preset, directory] of [['dashboard', app], ['minimal', minimal]]) {
+      const args = [path.join(cliRoot, 'bin/stackforge.js'), 'g', 'resource', 'compatibility',
+        '--field', 'name:string:required', '--with-ui'];
+      const auth = path.join(directory, 'apps/api/src/auth/auth.service.ts');
+      const manifest = path.join(directory, 'stackforge.json');
+      const originalAuth = await fs.readFile(auth);
+      const originalManifest = await fs.readFile(manifest);
+      const preview = await execa(process.execPath, [...args, '--dry-run'], { cwd: directory });
+      assert.match(preview.stdout, /dashboard\/compatibilities\/page\.tsx/);
+      assert.deepEqual(await fs.readFile(manifest), originalManifest);
+      await run(process.execPath, args, directory);
+      await fs.access(path.join(directory, 'apps/web/src/app/(dashboard)/dashboard/compatibilities/page.tsx'));
+      const metadata = JSON.parse(await fs.readFile(manifest, 'utf8'));
+      assert.equal(metadata.stackforgeVersion, '1.6.0');
+      assert.deepEqual(await fs.readFile(auth), originalAuth);
+      console.log('[compatibility] PASS published v1.6.0', preset, provider);
+    }
   }
 
   if (provider === 'postgresql') {
@@ -74,12 +96,19 @@ try {
   const referenceApi = JSON.parse(await fs.readFile(path.join(reference, 'apps/api/package.json'), 'utf8'));
   currentApi.scripts['admin:create'] = referenceApi.scripts['admin:create'];
   await fs.writeFile(apiPackage, JSON.stringify(currentApi, null, 2) + '\n');
+  if (candidate) {
+    const workspacePackage = path.join(app, 'package.json');
+    const workspaceManifest = JSON.parse(await fs.readFile(workspacePackage, 'utf8'));
+    workspaceManifest.devDependencies['create-stackforge-app'] = 'file:' + path.resolve(candidate);
+    await fs.writeFile(workspacePackage, JSON.stringify(workspaceManifest, null, 2) + '\n');
+    await run('pnpm', ['install', '--ignore-scripts']);
+  }
   assert.deepEqual(await fs.readFile(path.join(api, '.env')), configuredEnv);
   assert.deepEqual(await fs.readFile(path.join(api, 'prisma/migrations/20250319000000_init/migration.sql')), migrationBefore);
 
   await run('pnpm', ['--filter', currentApi.name, 'run', 'db:deploy']);
   await run('pnpm', ['--filter', currentApi.name, 'run', 'db:generate']);
-  await run('node', [path.join(repo, 'bin/stackforge.js'), 'g', 'resource', 'product',
+  await run('node', [path.join(cliRoot, 'bin/stackforge.js'), 'g', 'resource', 'product',
     ...productFields.flatMap((field) => ['--field', field]), '--with-ui']);
   await run('pnpm', ['exec', 'prisma', 'migrate', 'dev', '--name', 'verify_remediated_resource'], api);
   for (const script of ['build', 'lint', 'typecheck']) await run('pnpm', ['run', script]);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
+import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,16 +10,26 @@ import { setTimeout as delay } from 'node:timers/promises';
 const app = process.argv[2];
 const out = process.env.STACKFORGE_SCREENSHOTS ?? path.join(os.tmpdir(), 'stackforge-resource-screenshots');
 const chrome = process.env.CHROME_BIN;
+const apiOrigin = process.env.STACKFORGE_BROWSER_API_ORIGIN ?? 'http://localhost:3001';
+const webOrigin = process.env.STACKFORGE_BROWSER_WEB_ORIGIN ?? 'http://localhost:3002';
 if (!app || !chrome) throw new Error('Pass the generated project path and set CHROME_BIN.');
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'stackforge-chrome-'));
-const { database } = JSON.parse(await fs.readFile(path.join(app, 'stackforge.json'), 'utf8'));
-const prefix = app.endsWith('minimal') ? 'minimal' : 'dashboard';
+const { database, preset } = JSON.parse(await fs.readFile(path.join(app, 'stackforge.json'), 'utf8'));
+const prefix = preset === 'minimal' ? 'minimal' : 'dashboard';
 await fs.mkdir(out, { recursive: true });
 const processes = [];
-function start(file, args, cwd) {
-  const child = spawn(file, args, { cwd, stdio: 'ignore' });
+function start(file, args, cwd, env = {}) {
+  const child = spawn(file, args, { cwd, stdio: 'ignore', env: { ...process.env, ...env } });
   processes.push(child);
   return child;
+}
+async function requireFreePort(origin) {
+  const { hostname, port } = new URL(origin);
+  await new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(Number(port), hostname, () => server.close(error => error ? reject(error) : resolve()));
+  });
 }
 async function poll(fn, description) {
   for (let i = 0; i < 140; i++) {
@@ -29,12 +40,22 @@ async function poll(fn, description) {
   throw new Error('Timed out: ' + description);
 }
 try {
-  start(process.execPath, ['dist/main.js'], app + '/apps/api');
-  start(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3002'], app + '/apps/web');
-  await poll(async () => (await fetch('http://localhost:3001/health')).ok, 'API');
-  await poll(async () => (await fetch('http://localhost:3002/login')).ok, 'web');
+  await requireFreePort(apiOrigin);
+  await requireFreePort(webOrigin);
+  const apiProcess = start(process.execPath, ['dist/main.js'], app + '/apps/api', {
+    PORT: new URL(apiOrigin).port, FRONTEND_URL: webOrigin,
+  });
+  const webProcess = start(process.execPath, ['node_modules/next/dist/bin/next', 'start',
+    '-H', new URL(webOrigin).hostname, '-p', new URL(webOrigin).port], app + '/apps/web');
+  await poll(async () => (await fetch(apiOrigin + '/health')).ok, 'API');
+  await poll(async () => (await fetch(webOrigin + '/login')).ok, 'web');
+  assert.equal(apiProcess.exitCode, null, 'Generated API exited during startup');
+  assert.equal(webProcess.exitCode, null, 'Generated web app exited during startup');
   start(chrome, [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0',
+    '--disable-background-networking', '--no-proxy-server',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+    ...(process.env.GITHUB_ACTIONS === 'true' ? ['--no-sandbox'] : []),
     '--user-data-dir=' + profile, 'about:blank',
   ], os.tmpdir());
   const port = await poll(async () => (await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'Chrome port');
@@ -45,6 +66,7 @@ try {
   const pending = new Map();
   let sequence = 0;
   const network = [];
+  const blockedOrigins = new Set();
   let dialog;
   let isolatedDetail;
   let invalidCreate = false;
@@ -73,16 +95,20 @@ try {
     if (payload.method === 'Page.javascriptDialogOpening') dialog = payload.params;
     if (payload.method === 'Fetch.requestPaused') {
       const { requestId, request } = payload.params;
-      if (isolatedDetail && request.method === 'GET' && request.url.endsWith('/' + isolatedDetail.id)) {
+      const url = new URL(request.url);
+      if (![apiOrigin, webOrigin].includes(url.origin)) {
+        blockedOrigins.add(url.origin);
+        void send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
+      } else if (isolatedDetail && request.method === 'GET' && request.url.endsWith('/' + isolatedDetail.id)) {
         console.log('Serving isolated high-precision detail fixture');
         const headers = [
           { name: 'Content-Type', value: 'application/json' },
-          { name: 'Access-Control-Allow-Origin', value: 'http://localhost:3002' },
+          { name: 'Access-Control-Allow-Origin', value: webOrigin },
           { name: 'Access-Control-Allow-Credentials', value: 'true' },
         ];
         void send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: headers,
           body: Buffer.from(JSON.stringify(isolatedDetail)).toString('base64') });
-      } else if (listFailure && request.method === 'GET' && request.url.endsWith('/products')) {
+      } else if (listFailure && url.origin === apiOrigin && request.method === 'GET' && url.pathname === '/products') {
         if (listFailure === 'network') {
           void send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' });
         } else {
@@ -91,7 +117,7 @@ try {
             requestId, responseCode: listFailure === 'invalid' ? 200 : 500,
             responseHeaders: [
               { name: 'Content-Type', value: 'application/json' },
-              { name: 'Access-Control-Allow-Origin', value: 'http://localhost:3002' },
+              { name: 'Access-Control-Allow-Origin', value: webOrigin },
               { name: 'Access-Control-Allow-Credentials', value: 'true' },
             ],
             body: Buffer.from(body).toString('base64'),
@@ -133,7 +159,7 @@ try {
     if (value === undefined) return current;
     await send('Input.insertText', { text: value });
   };
-  const navigate = (pathname) => send('Page.navigate', { url: 'http://localhost:3002' + pathname });
+  const navigate = (pathname) => send('Page.navigate', { url: webOrigin + pathname });
   async function screenshot(name, width = 1280, height = 900) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
@@ -141,10 +167,18 @@ try {
   }
   await send('Page.enable');
   await send('Network.enable');
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
+  await send('Network.setBypassServiceWorker', { bypass: true });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await navigate('/login');
+  await poll(() => run('location.pathname === "/login"'), 'browser network isolation fixture');
+  const blocked = await run('fetch("https://stackforge-network-probe.invalid/").then(() => false, () => true)');
+  assert.equal(blocked, true);
+  assert.ok(blockedOrigins.has('https://stackforge-network-probe.invalid'), 'External request must be blocked by the harness');
   let apiToken;
   async function api(method, path, body) {
-    const response = await fetch('http://localhost:3001' + path, {
+    const response = await fetch(apiOrigin + path, {
       method, headers: { 'content-type': 'application/json', ...(apiToken ? { authorization: 'Bearer ' + apiToken } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -213,7 +247,7 @@ try {
     await see('Administrator access required.');
     assert.equal(await run(navLink), false);
     await checkMobileLink(false);
-    const forbidden = await run(`fetch('http://localhost:3001/users', {
+    const forbidden = await run(`fetch(${JSON.stringify(apiOrigin + '/users')}, {
       headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
     }).then((response) => response.status)`);
     assert.equal(forbidden, 403);
@@ -264,9 +298,10 @@ try {
     await submitLogin(first, 'WrongPassword123!');
     await see('Invalid credentials');
     assert.equal(await run('location.pathname === "/login" && !localStorage.getItem("token")'), true);
-    assert.equal((await fetch('http://localhost:3001/products')).status, 401);
+    assert.equal((await fetch(apiOrigin + '/products')).status, 401);
     await navigate('/dashboard/products');
     await login(first);
+    assert.equal(await run('!!document.querySelector(\'nav a[href="/dashboard/users"]\')'), false);
     console.log('Wrong password rejected; protected route required login; valid login succeeded');
     apiToken = await run('localStorage.getItem("token")');
     assert.ok(apiToken);
@@ -283,20 +318,24 @@ try {
     await see('No products yet');
     await screenshot('empty');
     console.log('Protected route, login, and empty state verified');
-    await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:3001/products' }] });
     for (const [mode, message] of [
       ['network', 'Could not reach the API'],
       ['server', 'The request could not be completed'],
       ['invalid', 'The resource data could not be read'],
     ]) {
       listFailure = mode;
-      await navigate('/dashboard/products');
-      await see(message);
+      await send('Page.reload', { ignoreCache: true });
+      try {
+        await see(message);
+      } catch (error) {
+        const recent = network.filter(entry => entry.url.startsWith(apiOrigin)).slice(-8)
+          .map(({ method, url }) => [method, new URL(url).pathname]);
+        throw new Error(`Error-state check failed (${mode}): ${JSON.stringify({ recent, text: await text() })}`, { cause: error });
+      }
       listFailure = undefined;
       await button('Retry');
       await see('No products yet');
     }
-    await send('Fetch.disable');
     console.log('Network, HTTP 500, invalid payload, and retry states verified with isolated browser responses');
 
 
@@ -361,7 +400,6 @@ try {
     } else {
       // SQLite may round the stored seed, so isolate the form-omission check.
       isolatedDetail = { ...record, price: precise };
-      await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:3001/products/*' }] });
     }
     await button('Edit');
     await poll(async () => (await input('Price')) === precise, 'high precision input');
@@ -379,7 +417,6 @@ try {
     assert.equal(updated.price, storedPrice);
     if (isolatedDetail) {
       isolatedDetail = undefined;
-      await send('Fetch.disable');
     }
     console.log(`Retrieve, edit cancellation, zero update and high-precision PATCH omission verified (${database === 'postgresql' ? 'real persisted decimal' : 'isolated detail response'}); stored value ${storedPrice} retained`);
 
@@ -423,7 +460,6 @@ try {
     assert.equal((await text()).includes('Expired'), false);
     await screenshot('mobile', 390, 844);
     console.log('Expired authentication, different user login, and clean session UI verified');
-    await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:3001/products' }] });
     invalidCreate = true;
     await button('Add product');
     await input('Name', 'Preserved draft');
@@ -436,7 +472,6 @@ try {
     assert.equal(await input('Price'), '12.50');
     await button('Cancel');
     invalidCreate = false;
-    await send('Fetch.disable');
     await logout(true);
     console.log('Actual API validation mapping, preserved draft, and explicit logout verified');
 
@@ -457,7 +492,6 @@ try {
     console.log('Independent authenticated category and inventory HTTP CRUD verified');
     await login(first);
     await see('No products yet');
-    await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:3001/products' }] });
     holdCreate = true;
     await button('Add product');
     await input('Name', 'Old-session draft');
@@ -470,19 +504,19 @@ try {
     await login(second, false);
     const newToken = await run('localStorage.getItem("token")');
     assert.ok(newToken);
+    holdCreate = false;
     await send('Fetch.fulfillRequest', {
       requestId: heldRequest,
       responseCode: 401,
       responseHeaders: [
         { name: 'Content-Type', value: 'application/json' },
-        { name: 'Access-Control-Allow-Origin', value: 'http://localhost:3002' },
+        { name: 'Access-Control-Allow-Origin', value: webOrigin },
         { name: 'Access-Control-Allow-Credentials', value: 'true' },
       ],
       body: Buffer.from('{"message":"Unauthorized"}').toString('base64'),
     });
     await delay(250);
     assert.equal(await run('localStorage.getItem("token")'), newToken);
-    await send('Fetch.disable');
     await navigate('/dashboard/products');
     await see('No products yet');
     assert.equal(await run('document.querySelector("form") === null'), true);

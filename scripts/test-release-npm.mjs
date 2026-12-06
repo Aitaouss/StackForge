@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { recordCandidate, releaseVersion, requireJobs, requireRun, verifyCandidate, verifyManifest, verifyRegistry } from './release-npm.mjs';
+import {
+  acceptanceCases, recordCandidate, releaseVersion, requireAcceptance, requireJobs, requireRun,
+  requireUnchangedTag, verifyCandidate, verifyManifest, verifyRegistry,
+} from './release-npm.mjs';
 
 const tag = 'v1.7.0';
 const commit = 'a'.repeat(40);
@@ -59,6 +62,31 @@ test('all required jobs must pass on the selected run', () => {
   }
 });
 
+test('release acceptance fails on missing, skipped or failed lanes or mandatory steps', () => {
+  assert.deepEqual(acceptanceCases.map(({ suite }) => suite), [
+    'sqlite-dashboard', 'sqlite-minimal', 'sqlite-api', 'sqlite-historical',
+    'postgresql-dashboard', 'postgresql-minimal', 'postgresql-api', 'postgresql-historical', 'docker',
+  ]);
+  const step = { name: 'Run packaged acceptance suite', conclusion: 'success' };
+  const all = acceptanceCases.map(({ suite }) => ({ ...job, name: `acceptance / ${suite}`, steps: [step] }));
+  const [first, ...rest] = all;
+  requireAcceptance(jobs(...all), 12);
+  assert.throws(() => requireAcceptance(jobs(...rest), 12), /Missing/);
+  for (const conclusion of ['skipped', 'failure']) {
+    assert.throws(() => requireAcceptance(jobs({ ...first, conclusion }, ...rest), 12), /did not pass/);
+    assert.throws(() => requireAcceptance(jobs({ ...first, steps: [{ ...step, conclusion }] }, ...rest), 12), /Mandatory acceptance step did not pass/);
+  }
+  assert.throws(() => requireAcceptance(jobs({ ...first, steps: [] }, ...rest), 12), /Missing mandatory acceptance step/);
+});
+
+test('rejects a moved tag even if a replacement tag object points at the same commit', () => {
+  const original = { commit, tagObject: 'b'.repeat(40) };
+  requireUnchangedTag(original, original);
+  assert.throws(() => requireUnchangedTag({ ...original, commit: 'c'.repeat(40) }, original), /tag changed/);
+  assert.throws(() => requireUnchangedTag({ ...original, tagObject: 'c'.repeat(40) }, original), /tag changed/);
+  assert.throws(() => requireUnchangedTag(original, { commit }), /expected tag object/);
+});
+
 test('registry permits only an absent version on a conclusive package response', async () => {
   const packument = { name: manifest.name, versions: { '1.7.0': { version: '1.7.0' } }, 'dist-tags': { latest: '1.7.0' } };
   const request = async (url, options) => {
@@ -100,4 +128,8 @@ test('artifact handoff rejects changed tarball, evidence or source identity', t 
   assert.throws(() => verifyCandidate(received, tag, commit, evidence), /evidence SHA-256 mismatch/);
   fs.appendFileSync(path.join(received, tarball), ' ');
   assert.throws(() => verifyCandidate(received, tag, commit, evidence), /Tarball SHA-256 mismatch/);
+  fs.rmSync(path.join(received, tarball));
+  assert.throws(() => verifyCandidate(received, tag, commit, evidence), /Expected the tarball/);
+  fs.rmSync(path.join(candidate, 'release-evidence.json'));
+  assert.throws(() => verifyCandidate(candidate, tag, commit, evidence), /Expected the tarball/);
 });

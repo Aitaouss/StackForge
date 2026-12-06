@@ -41,11 +41,36 @@ Download the workflow's `npm-candidate-<run>-<attempt>` artifact after the
 `verify` job succeeds. It contains one tarball and `release-evidence.json`
 with the commit, tag, packed manifest, inventory, SHA-256 and npm SHA-512
 integrity. The workflow checks the archive digest during transfer, verifies
-the inner tarball and evidence against the build job's outputs, then installs
-and exercises the packaged CLI in a temporary workspace. The smoke uses
-scaffolding, a resource dry run and resource generation without a database.
-It rechecks the bytes, tag and registry before declaring success. Artifacts
-expire after 14 days. A rebuilt archive is a new candidate.
+the inner tarball and evidence against the build job's outputs, and runs
+the following acceptance matrix against that same tarball:
+
+| Lane | SQLite | PostgreSQL | Coverage |
+| --- | --- | --- | --- |
+| Dashboard | Yes | Yes | Packaged CLI entry points, fresh scaffold, dry run, duplicate protection, generated contracts, API and web builds, HTTP authorization, Chromium CRUD and administrator navigation |
+| Minimal | Yes | Yes | Packaged CLI entry points, fresh scaffold, dry run, duplicate protection, generated contracts, API and web builds, Minimal HTTP endpoint surface, Chromium login and CRUD |
+| API-only | Yes | Yes | Packaged CLI entry points, fresh scaffold, UI rejection, backend generation and duplicate protection, contracts, API build, HTTP authorization |
+| Historical | Yes | Yes | Hash-pinned published v1.6.0 Dashboard and Minimal scaffolds, resource generation before remediation, selective Dashboard remediation and authorization regression |
+| Docker | | Dashboard | Packaged scaffold, Docker build and startup, API health, web login page, and Prisma Studio |
+
+Generating a resource in a historical project leaves its authorization
+implementation intact. The separate remediation test applies the documented
+selective changes before checking the corrected Dashboard API.
+
+Each lane verifies the tarball and its evidence before and after testing.
+The matrix runs at most five lanes concurrently. Its Ubuntu PostgreSQL
+services are disposable, and only the four web lanes install pinned Chromium.
+Chromium uses a temporary profile and separate loopback ports for each app.
+It bypasses service workers and verifies that the request interceptor blocks
+a synthetic external request. Screenshots, temporary workspaces and fixture databases
+are excluded from artifact uploads. Check the lane's job log and
+`[acceptance] PASS` line for diagnostics and elapsed test time.
+
+The final job requires all nine named jobs and their acceptance steps to have
+succeeded in the same workflow attempt. If a lane fails, is cancelled, or is
+missing from a partial rerun, inspect the logs and rerun the full workflow.
+The final job rechecks the bytes, tag, exact-commit CI and registry before
+declaring success. Artifacts expire after 14 days. A rebuilt archive is a new
+candidate.
 
 The existing v1.7.0 tag is a negative rehearsal case. Its historical
 manifest lacks the new repository metadata, it predates Landing CI, and its

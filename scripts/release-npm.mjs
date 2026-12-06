@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const name = 'create-stackforge-app';
 const repo = 'Aitaouss/StackForge';
@@ -166,23 +166,87 @@ export function verifyCandidate(directory, tag, commit, expected) {
   return evidence;
 }
 
-export function smoke(directory, tag) {
-  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'stackforge-release-smoke-'));
+export const acceptanceCases = [
+  ...['sqlite', 'postgresql'].flatMap(provider => [
+    ...['dashboard', 'minimal', 'api'].map(preset => ({
+      suite: `${provider}-${preset}`, provider, preset, browser: preset !== 'api',
+    })),
+    { suite: `${provider}-historical`, provider, historical: true },
+  ]),
+  { suite: 'docker' },
+];
+
+export function requireAcceptance(response, runId) {
+  requireJobs(response, acceptanceCases.map(({ suite }) => `acceptance / ${suite}`), runId);
+  for (const { suite } of acceptanceCases) {
+    const job = response.jobs.find(item => item.name === `acceptance / ${suite}`);
+    const steps = job.steps?.filter(step => step.name === 'Run packaged acceptance suite');
+    assert.equal(steps?.length, 1, `Missing mandatory acceptance step: ${suite}`);
+    assert.equal(steps[0].conclusion, 'success', `Mandatory acceptance step did not pass: ${suite}`);
+  }
+}
+
+export function requireUnchangedTag(actual, expected) {
+  assert.match(expected.commit, shaPattern, 'Missing or invalid expected release commit');
+  assert.match(expected.tagObject, shaPattern, 'Missing or invalid expected tag object');
+  assert.deepEqual(actual, expected, 'Release tag changed after packaging');
+}
+
+async function downloadHistorical(directory) {
+  const url = `${registry}${name}/-/${name}-1.6.0.tgz`;
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  assert.equal(response.status, 200, 'Unable to download the historical npm fixture');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(digest('sha256', bytes), 'cb84093c62e8c4a80456b1d86d6120eaba4b50debeee5bc2859718937048e164');
+  assert.equal(digest('sha512', bytes, 'base64'), 'W9ruUjdWherw/iOYR7JaipQVcwEFEjJ+NbqSl4z9BUpAFK/hR3EUPxtW0WD5Aup7cSdTXar0lt9/6vcVmdmU+A==');
+  const file = path.join(directory, `${name}-1.6.0.tgz`);
+  fs.writeFileSync(file, bytes, { flag: 'wx' });
+  return file;
+}
+
+function expectedEvidence() {
+  return {
+    sha256: process.env.RELEASE_SHA256, integrity: process.env.RELEASE_INTEGRITY,
+    evidenceSha256: process.env.RELEASE_EVIDENCE_SHA256,
+  };
+}
+
+async function accept(directory, tag, commit, suite) {
+  const config = acceptanceCases.find(item => item.suite === suite);
+  assert.ok(config, 'Unknown acceptance suite');
+  verifyCandidate(directory, tag, commit, expectedEvidence());
+  const start = performance.now();
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'stackforge-release-acceptance-'));
+  const execute = (script, args) => execFileSync(process.execPath, [
+    fileURLToPath(new URL(script, import.meta.url)), ...args,
+  ], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      NEXT_TELEMETRY_DISABLED: '1',
+      STACKFORGE_CANDIDATE_TARBALL: path.resolve(packagePath(directory, tag)),
+      STACKFORGE_AUTHORIZATION_SMOKE: '1',
+    },
+  });
+
   try {
-    const args = ['install', path.resolve(packagePath(directory, tag)), '--ignore-scripts', '--no-audit', '--no-fund', `--registry=${registry}`];
-    run('npm', args, temporary);
-    const bin = path.join(temporary, 'node_modules', '.bin');
-    for (const executable of [name, 'stackforge']) {
-      assert.equal(run(path.join(bin, executable), ['--version'], temporary).trim(), releaseVersion(tag));
+    if (config.provider === 'postgresql') {
+      assert.ok(process.env.STACKFORGE_SMOKE_DATABASE_URL, 'Acceptance requires a disposable PostgreSQL database');
     }
-    run(path.join(bin, name), ['release-smoke', '-y', '--no-install', '--no-docker', '--preset', 'dashboard',
-      '--database', 'sqlite', '--cwd', temporary], temporary);
-    const workspace = path.join(temporary, 'release-smoke');
-    const command = ['g', 'resource', 'product', '--field', 'name:string:required', '--with-ui'];
-    assert.match(run(path.join(bin, 'stackforge'), [...command, '--dry-run'], workspace), /dashboard\/products\/page\.tsx/);
-    run(path.join(bin, 'stackforge'), command, workspace);
-    assert.ok(fs.existsSync(path.join(workspace, 'apps/web/src/app/(dashboard)/dashboard/products/page.tsx')));
-    console.log('Packaged entry points, scaffold, resource dry run and generation passed');
+    if (config.browser) {
+      assert.ok(process.env.CHROME_BIN, 'Chromium is mandatory for this acceptance suite');
+      fs.accessSync(process.env.CHROME_BIN, fs.constants.X_OK);
+    }
+    if (suite === 'docker') {
+      execute('smoke-docker-generated-app.mjs', []);
+    } else if (config.historical) {
+      const fixture = await downloadHistorical(temporary);
+      execute('smoke-historical-remediation.mjs', [fixture, config.provider]);
+    } else {
+      execute('smoke-generate-resource.mjs', [config.provider, config.preset]);
+    }
+    verifyCandidate(directory, tag, commit, expectedEvidence());
+    console.log(`[acceptance] PASS ${suite} (${Math.round((performance.now() - start) / 1000)}s)`);
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }
@@ -194,7 +258,7 @@ function output(values) {
   else process.stdout.write(lines);
 }
 
-async function main([mode, tag, directory, commit]) {
+async function main([mode, tag, directory, commit, suite]) {
   releaseVersion(tag);
   switch (mode) {
     case 'preflight': {
@@ -210,24 +274,26 @@ async function main([mode, tag, directory, commit]) {
     }
     case 'record': {
       const { sha256, integrity, evidenceSha256 } = recordCandidate(directory, tag, commit);
-      output({ sha256, integrity, evidenceSha256 });
+      output({ sha256, integrity, evidenceSha256, matrix: JSON.stringify({ include: acceptanceCases }) });
       break;
     }
+    case 'accept':
+      await accept(directory, tag, commit, suite);
+      break;
     case 'verify': {
-      const expected = {
-        sha256: process.env.RELEASE_SHA256, integrity: process.env.RELEASE_INTEGRITY,
-        evidenceSha256: process.env.RELEASE_EVIDENCE_SHA256,
-      };
-      verifyCandidate(directory, tag, commit, expected);
-      smoke(directory, tag);
-      verifyCandidate(directory, tag, commit, expected);
-      assert.deepEqual(resolveRelease(tag), { commit, tagObject: process.env.RELEASE_TAG_OBJECT },
-        'Release tag changed after packaging');
+      const runId = Number(process.env.GITHUB_RUN_ID);
+      const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+      assert.ok(Number.isSafeInteger(runId) && runId > 0 && Number.isSafeInteger(attempt) && attempt > 0,
+        'A GitHub Actions run and attempt are required');
+      verifyCandidate(directory, tag, commit, expectedEvidence());
+      requireAcceptance(await github(`/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`), runId);
+      requireUnchangedTag(resolveRelease(tag), { commit, tagObject: process.env.RELEASE_TAG_OBJECT });
+      await verifyCI(tag, commit);
       await verifyRegistry(tag);
-      console.log('Rehearsal complete. npm registry was only read.');
+      console.log('Rehearsal complete. All packaged acceptance suites passed. npm registry was only read.');
       break;
     }
-    default: throw new Error('Expected preflight, record or verify');
+    default: throw new Error('Expected preflight, record, accept or verify');
   }
 }
 

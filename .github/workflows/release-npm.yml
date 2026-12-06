@@ -28,6 +28,7 @@ jobs:
       sha256: ${{ steps.evidence.outputs.sha256 }}
       integrity: ${{ steps.evidence.outputs.integrity }}
       evidence_sha256: ${{ steps.evidence.outputs.evidenceSha256 }}
+      matrix: ${{ steps.evidence.outputs.matrix }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,11 +81,83 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  verify:
+  acceptance:
+    name: acceptance / ${{ matrix.suite }}
     needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.package.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ matrix.provider == 'postgresql' && 'postgres:16-alpine' || '' }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact_id }}
+          path: ${{ runner.temp }}/release-candidate
+          digest-mismatch: error
+      - name: Install acceptance harness dependencies without building the CLI
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install pinned Chromium
+        if: matrix.browser == true
+        run: |
+          browser_tools=$(mktemp -d)
+          npm install --prefix "$browser_tools" --ignore-scripts --no-audit --no-fund playwright@1.65.2
+          "$browser_tools/node_modules/.bin/playwright" install --with-deps chromium
+          chrome_bin=$(node -p 'require(process.argv[1]).chromium.executablePath()' "$browser_tools/node_modules/playwright")
+          test -x "$chrome_bin"
+          echo "CHROME_BIN=$chrome_bin" >> "$GITHUB_ENV"
+      - name: Run packaged acceptance suite
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_COMMIT: ${{ needs.package.outputs.commit }}
+          RELEASE_SHA256: ${{ needs.package.outputs.sha256 }}
+          RELEASE_INTEGRITY: ${{ needs.package.outputs.integrity }}
+          RELEASE_EVIDENCE_SHA256: ${{ needs.package.outputs.evidence_sha256 }}
+          ACCEPTANCE_SUITE: ${{ matrix.suite }}
+          STACKFORGE_SMOKE_DATABASE_URL: ${{ matrix.provider == 'postgresql' && 'postgresql://postgres:postgres@localhost:5432/app' || '' }}
+        run: node scripts/release-npm.mjs accept "$RELEASE_TAG" "$RUNNER_TEMP/release-candidate" "$RELEASE_COMMIT" "$ACCEPTANCE_SUITE"
+
+  verify:
+    needs: [package, acceptance]
+    if: always()
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Require packaging and all acceptance jobs
+        env:
+          PACKAGE_RESULT: ${{ needs.package.result }}
+          ACCEPTANCE_RESULT: ${{ needs.acceptance.result }}
+        run: |
+          test "$PACKAGE_RESULT" = success
+          test "$ACCEPTANCE_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -98,10 +171,11 @@ jobs:
           artifact-ids: ${{ needs.package.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-candidate
           digest-mismatch: error
-      - name: Verify transferred bytes and rehearse using the packaged CLI
+      - name: Verify transferred bytes and required hosted evidence
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_COMMIT: ${{ needs.package.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG_OBJECT: ${{ needs.package.outputs.tag_object }}
           RELEASE_SHA256: ${{ needs.package.outputs.sha256 }}
           RELEASE_INTEGRITY: ${{ needs.package.outputs.integrity }}
