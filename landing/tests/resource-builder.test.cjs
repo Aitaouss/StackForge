@@ -154,11 +154,16 @@ test("write and dry-run guidance distinguish migration timing and cwd", () => {
 const cliInstall = process.env.STACKFORGE_V170_INSTALL;
 const tarball = process.env.STACKFORGE_V170_TARBALL;
 
+const fixture = require("./published-cli-fixture.json");
+if (process.env.STACKFORGE_REQUIRE_PUBLISHED_PARITY === "1") {
+  assert.ok(cliInstall && tarball, "Published parity requires STACKFORGE_V170_INSTALL and STACKFORGE_V170_TARBALL");
+}
+
 test("published CLI parity and read-only dry runs across all presets", {
   skip: !cliInstall || !tarball ? "Set STACKFORGE_V170_INSTALL and STACKFORGE_V170_TARBALL to the verified npm install and tarball" : false,
 }, async () => {
   const sha = createHash("sha256").update(fs.readFileSync(tarball)).digest("hex");
-  assert.equal(sha, "298d3a77eb16a2714e95d8301fd7babe334a7835bd1afcbcb3c62f5c36953521");
+  assert.equal(sha, fixture.sha256);
   const packageDir = path.join(cliInstall, "node_modules/create-stackforge-app");
   const cli = path.join(packageDir, "bin/stackforge.js");
   const create = path.join(packageDir, "bin/create-stackforge-app.js");
@@ -166,7 +171,7 @@ test("published CLI parity and read-only dry runs across all presets", {
     "dist/src/resource/fields.js", "dist/src/resource/naming.js"]) {
     assert.deepEqual(fs.readFileSync(path.join(packageDir, file)), execFileSync("tar", ["-xOf", tarball, "package/" + file]));
   }
-  assert.equal(execFileSync(process.execPath, [cli, "--version"]).toString().trim(), "1.7.0");
+  assert.equal(execFileSync(process.execPath, [cli, "--version"]).toString().trim(), fixture.version);
   const { parseFieldDefinition } = await import(pathToFileURL(path.join(packageDir, "dist/src/resource/fields.js")).href);
   for (const [alias, canonical] of [["integer", "int"], ["number", "float"]]) {
     assert.deepEqual(parseFieldDefinition("value:" + alias + ":required"), { name: "value", type: canonical, required: true });
@@ -179,13 +184,20 @@ test("published CLI parity and read-only dry runs across all presets", {
     }).sort();
   }
 
+  let invocations = 0;
   for (const preset of ["dashboard", "minimal", "api"]) {
     const name = "fixture-" + preset;
     execFileSync(process.execPath, [create, name, "-y", "--no-install", "--no-docker", "--preset", preset,
       "--database", "sqlite", "--cwd", temporary], { stdio: "pipe" });
     const workspace = path.join(temporary, name);
     const before = snapshot(workspace);
-    const dryRun = args => spawnSync(process.execPath, [cli, "g", "resource", ...args, "--dry-run", "--cwd=" + workspace], { encoding: "utf8" });
+    const dryRun = args => {
+      invocations++;
+      const result = spawnSync(process.execPath, [cli, "g", "resource", ...args, "--dry-run", "--cwd=" + workspace], { encoding: "utf8" });
+      assert.ifError(result.error);
+      assert.equal(result.signal, null);
+      return result;
+    };
     const candidates = [
       ["post", [], []],
       ["product", [field("qty", "quantity", "int"), field("score", "score", "float"), field("price", "price", "decimal"), field("name")], []],
@@ -215,4 +227,6 @@ test("published CLI parity and read-only dry runs across all presets", {
     }
     assert.deepEqual(snapshot(workspace), before);
   }
+  assert.equal(invocations, 42);
+  console.log(`Verified ${invocations} published CLI dry-run parity cases.`);
 });

@@ -1,0 +1,80 @@
+name: Landing CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-ci.yml'
+      - 'package.json'
+  pull_request:
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-ci.yml'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landing-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: landing
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: landing/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm exec tsc --noEmit --incremental false
+      - name: Resource and Scaffold Builder engine tests
+        run: node --test tests/resource-builder.test.cjs tests/scaffold-builder.test.cjs
+      - name: Build landing production bundle
+        env:
+          NEXT_PUBLIC_GA_ID: G-STACKFORGETEST
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm run build
+      - name: Install isolated Chromium test tooling
+        run: |
+          browser_tools=$(mktemp -d)
+          npm install --prefix "$browser_tools" --ignore-scripts --no-audit --no-fund playwright@1.65.2
+          "$browser_tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$browser_tools/node_modules" >> "$GITHUB_ENV"
+      - name: Browser, analytics, and metadata smoke tests
+        run: node --test tests/landing-browser.cjs
+
+  published-cli-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: landing/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Verify published CLI artifact and run all dry-run parity cases
+        run: node tests/run-published-cli-parity.cjs
