@@ -4,57 +4,63 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    color-scheme: light;
+    --background: 240.000 11.111% 98.235%;
+    --foreground: 240.000 9.091% 8.627%;
+    --card: 0.000 0.000% 100.000%;
+    --card-foreground: var(--foreground);
+    --popover: 0.000 0.000% 100.000%;
+    --popover-foreground: var(--foreground);
     /* Set the primary pair in both themes to brand the application. */
-    --primary: 161 94% 24%;
+    --primary: 160.714 87.500% 25.098%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 5% 40%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
+    --secondary: 210.000 16.667% 92.941%;
+    --secondary-foreground: var(--foreground);
+    --muted: 210.000 8.333% 95.294%;
+    --muted-foreground: 222.857 6.931% 39.608%;
+    --accent: 210.000 16.667% 92.941%;
+    --accent-foreground: var(--foreground);
     --destructive: 0 74% 42%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
+    --border: 222.857 10.769% 87.255%;
     --input: 240 4% 55%;
     --success: 149 80% 92%;
     --success-foreground: 163 88% 20%;
     --error: 0 86% 95%;
     --error-foreground: 0 74% 37%;
-    --ring: var(--primary);
+    --ring: var(--accent-text);
     --radius: 0.625rem;
+    --accent-text: 161.124 84.762% 20.588%;
+    --accent-surface: 150.000 37.500% 93.725%;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 5.5%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 5.5%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 158 64% 52%;
-    --primary-foreground: 165 91% 9%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
+    color-scheme: dark;
+    --background: 240.000 10.000% 3.922%;
+    --foreground: 0.000 0.000% 98.039%;
+    --card: 240.000 5.556% 7.059%;
+    --card-foreground: var(--foreground);
+    --popover: 240.000 6.667% 11.765%;
+    --popover-foreground: var(--foreground);
+    --primary: 160.118 84.080% 39.412%;
+    --primary-foreground: 157.500 53.333% 5.882%;
+    --secondary: 240.000 6.667% 11.765%;
+    --secondary-foreground: var(--foreground);
+    --muted: 240.000 5.882% 10.000%;
+    --muted-foreground: 240.000 5.028% 64.902%;
+    --accent: 240.000 6.667% 11.765%;
+    --accent-foreground: var(--foreground);
     --destructive: 0 91% 71%;
     --destructive-foreground: 0 66% 15%;
-    --border: 240 3.7% 15.9%;
+    --border: 240.000 3.704% 15.882%;
     --input: 240 4% 47%;
     --success: 162 78% 13%;
     --success-foreground: 156 72% 67%;
     --error: 0 60% 19%;
     --error-foreground: 0 94% 82%;
-    --ring: var(--primary);
+    --ring: var(--accent-text);
+    --accent-text: 161.168 66.184% 59.412%;
+    --accent-surface: 156.923 28.889% 8.824%;
   }
 }
 
@@ -86,4 +92,27 @@
 .stackforge-toaster [data-sonner-toast][data-type='error'] {
   --normal-bg: hsl(var(--error));
   --normal-text: hsl(var(--error-foreground));
+}
+
+html[data-sidebar-collapsed] #desktop-sidebar {
+  width: 4rem;
+}
+
+html[data-sidebar-collapsed] #desktop-sidebar .sidebar-expanded,
+html[data-sidebar-collapsed] .sidebar-collapse-icon {
+  display: none;
+}
+
+html[data-sidebar-collapsed] .sidebar-expand-icon,
+html[data-sidebar-collapsed] #desktop-sidebar .sidebar-account {
+  display: block;
+}
+
+html[data-sidebar-collapsed] #desktop-sidebar :is(.sidebar-link, .sidebar-logout) {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+html[data-sidebar-collapsed] #desktop-sidebar .sidebar-identity {
+  @apply sr-only;
 }

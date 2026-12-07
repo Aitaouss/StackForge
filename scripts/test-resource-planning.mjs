@@ -7,11 +7,11 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import execa from "execa";
 import { planResourceGeneration } from "../dist/src/resource/generate.js";
-import { patchNavigation } from "../dist/src/resource/navigation.js";
+import { registerResourceNavigation } from "../dist/src/resource/navigation.js";
 import { materializePlan, hash } from "../dist/src/resource/plan.js";
 import { withResourceLock } from "../dist/src/resource/safe-write.js";
 
-const headerPath = "apps/web/src/components/dashboard-header.tsx";
+const registryPath = "apps/web/src/lib/resource-navigation.json";
 const options = { name: "product", fields: ["price:decimal:required"], dryRun: true };
 
 async function scaffold(t, preset = "dashboard") {
@@ -60,13 +60,10 @@ for (const preset of ["dashboard", "minimal"]) {
     assert.deepEqual(updated.custom, { preserved: true });
     assert.deepEqual(updated.generatedResources[0].ui, { path: "/dashboard/products" });
 
-    const before = await fs.readFile(path.join(cwd, headerPath));
-    const header = plan.changes.find((step) => step.path === headerPath);
-    assert.deepEqual(header.original, before);
-    assert.match(header.proposed.toString(), /NAV\.map\(/);
-    assert.match(header.proposed.toString(), /NAV\.filter\(/);
-    assert.match(header.proposed.toString(), /className="md:hidden"/);
-    assert.match(header.proposed.toString(), /href="\/dashboard"/);
+    const before = await fs.readFile(path.join(cwd, registryPath));
+    const registry = plan.changes.find((step) => step.path === registryPath);
+    assert.deepEqual(registry.original, before);
+    assert.deepEqual(JSON.parse(registry.proposed), [{ href: '/dashboard/products', label: 'Products' }]);
 
     // Exercise real production bytes without installing dependencies.
     if (preset === "minimal") {
@@ -77,22 +74,21 @@ for (const preset of ["dashboard", "minimal"]) {
   });
 }
 
-test("navigation preserves customized entries, unrelated edits, and sequential additions", async (t) => {
-  const cwd = await scaffold(t);
-  const stock = await fs.readFile(path.join(cwd, headerPath), "utf8");
-  const custom = stock.replace("label: 'Overview'", "label: 'Custom overview'")
-    .replace("] as const;", "  { href: '/dashboard/reports', label: 'Reports' },\n] as const;")
-    .replace("Account menu", "Custom account menu");
-  const first = patchNavigation(custom, "/dashboard/products", "Products");
-  const second = patchNavigation(first, "/dashboard/orders", "Orders");
-  for (const value of ["Custom overview", "Custom account menu", "Reports", "Products", "Orders"]) {
-    assert.ok(second.includes(value));
-  }
-  assert.equal(second.match(/NAV\.filter/g).length, 1);
-  assert.throws(() => patchNavigation(second, "/dashboard/orders", "Orders"), /already contains/);
-  assert.throws(() => patchNavigation(custom.replace("NAV.map(", "custom.map("), "/dashboard/orders", "Orders"), /Cannot recognize/);
-  assert.throws(() => patchNavigation(custom.replaceAll("<DropdownMenuSeparator />", ""), "/dashboard/orders", "Orders"), /Cannot recognize/);
-  assert.throws(() => patchNavigation(custom + "\n" + stock, "/dashboard/orders", "Orders"), /Cannot recognize/);
+test("navigation registry preserves customized entries and supports sequential additions", () => {
+  const custom = [{ href: '/dashboard/sales-reports', label: 'Sales reports', icon: 'folder' }];
+  const first = registerResourceNavigation(JSON.stringify(custom), '/dashboard/products', 'Products');
+  const second = registerResourceNavigation(first, '/dashboard/orders', 'Orders');
+  assert.deepEqual(JSON.parse(second), [
+    ...custom,
+    { href: '/dashboard/products', label: 'Products' },
+    { href: '/dashboard/orders', label: 'Orders' },
+  ]);
+  assert.throws(() => registerResourceNavigation(second, '/dashboard/orders', 'Orders'), /already contains/);
+  assert.throws(() => registerResourceNavigation('[]}', '/dashboard/orders', 'Orders'), /Expected a JSON array/);
+  assert.throws(() => registerResourceNavigation(JSON.stringify([...custom, ...custom]), '/dashboard/orders', 'Orders'),
+    /already contains \/dashboard\/sales-reports/);
+  assert.throws(() => registerResourceNavigation(JSON.stringify([{ ...custom[0], icon: 42 }]), '/dashboard/orders', 'Orders'),
+    /entry 1.*optional icon key/);
 });
 
 test("planning rejects invalid paths, duplicate destinations, case collisions, and symlinks", async (t) => {
@@ -169,7 +165,7 @@ test("production combined plan restores every original byte after faults across 
   const { plan } = await planResourceGeneration({ ...options, cwd, withUi: true });
   for (const suffix of [
     'products.module.ts', 'packages/contracts/src/index.ts', 'products/page.tsx',
-    'dashboard-header.tsx', 'stackforge.json',
+    'resource-navigation.json', 'stackforge.json',
   ]) {
     // Replan after restoration because safe replacement gives restored files new identities.
     const current = (await planResourceGeneration({ ...options, cwd, withUi: true })).plan;

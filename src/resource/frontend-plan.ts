@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import ejs from 'ejs';
 import { getTemplatePath } from '../utils/file.js';
-import { patchNavigation } from './navigation.js';
+import type { preflightResourceUi } from './preflight-ui.js';
 import { inspectPath } from './paths.js';
 import type { FileChange } from './plan.js';
 import type { ResourceField, ResourceNaming } from './types.js';
@@ -36,9 +36,10 @@ export function frontendDestinations(src: string, plural: string): string[] {
   ];
 }
 
-export async function frontendChanges(root: string, src: string, naming: ResourceNaming, fields: ResourceField[], contracts: string) {
+export async function frontendChanges(root: string, web: Awaited<ReturnType<typeof preflightResourceUi>>, naming: ResourceNaming, fields: ResourceField[]) {
+  const { src, contractsName, navigationFile, updateNavigation } = web;
   const destinations = frontendDestinations(src, naming.plural);
-  const changes: FileChange[] = await renderFrontend(destinations, naming, fields, contracts);
+  const changes: FileChange[] = await renderFrontend(destinations, naming, fields, contractsName);
   for (const primitive of ['table', 'skeleton']) {
     const filename = `${primitive}.tsx`;
     const destination = `${src}/components/ui/${filename}`;
@@ -48,8 +49,8 @@ export async function frontendChanges(root: string, src: string, naming: Resourc
     }
   }
   changes.push({
-    path: `${src}/components/dashboard-header.tsx`,
-    content: (original) => patchNavigation(original.toString(), `/dashboard/${naming.plural}`,
+    path: `${src}/${navigationFile}`,
+    content: (original) => updateNavigation(original.toString(), `/dashboard/${naming.plural}`,
       naming.plural[0].toUpperCase() + naming.plural.slice(1)),
   });
   return changes;

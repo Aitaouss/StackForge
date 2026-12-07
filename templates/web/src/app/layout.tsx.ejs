@@ -1,7 +1,17 @@
 import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
 import { siteDescription, siteName, siteUrl } from '@/lib/seo';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
+
+// Match the desktop sidebar preference before the dashboard can paint.
+const initializeSidebar = `try {
+  document.documentElement.toggleAttribute(
+    'data-sidebar-collapsed',
+    localStorage.getItem('stackforge.sidebar.collapsed') === 'true'
+  );
+} catch {}`;
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
@@ -17,6 +27,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: initializeSidebar }} /></head>
       <body className="min-h-screen font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

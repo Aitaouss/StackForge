@@ -31,7 +31,7 @@ The first command uses the API directory recorded in your workspace. In producti
 | UI route | `/dashboard/products`, implemented at `apps/web/src/app/(dashboard)/dashboard/products/page.tsx` |
 | UI components | `apps/web/src/components/resources/products/resource-crud.tsx` and `resource-form.tsx` |
 | UI data | `apps/web/src/services/products.service.ts` and `apps/web/src/hooks/use-products.ts` using the existing Axios client and TanStack Query provider |
-| Navigation | A resource link in the desktop navigation and mobile account menu. Missing stock Table and Skeleton components are added where required. |
+| Navigation | A resource link in the workspace navigation on desktop and mobile. Historical scaffolds keep their original header and mobile account menu. Missing stock Table and Skeleton components are added where required. |
 | Manifest | A schema-v2 resource entry in `stackforge.json` with the resource name, plural, generation date and CLI version. With UI, it includes `ui.path`. |
 
 The generated API exposes authenticated `GET /products`, `POST /products`, and `GET`, `PATCH`, and `DELETE` on `/products/:id`. Both USER and ADMIN accounts can access the same generic resource records. See [authorization and administrator setup](authorization.md).
@@ -66,6 +66,18 @@ In the test fixtures, SQLite stored the directly seeded value `9007199254740993.
 | API-only with SQLite or PostgreSQL | Yes | Rejected | Backend HTTP smoke verified on both providers |
 | Scaffolds with or without Docker files | Yes | For Dashboard and Minimal | Generation verified with both scaffold configurations. The resource generator itself does not invoke Docker. |
 | Compatible published v1.6.0 Dashboard and Minimal projects | Yes | Yes | Packaged CLI verified against genuine fixtures, including browser workflows. Review [existing-project security remediation](security-remediation.md) separately. |
+
+### Customize resource navigation
+
+In new web scaffolds, edit `apps/web/src/lib/resource-navigation.json` to change a generated resource's display label or icon. Keep each route unique and retain its generated `href`.
+
+```json
+[
+  { "href": "/dashboard/projects", "label": "Projects", "icon": "folder" }
+]
+```
+
+Built-in icon keys are `boxes`, `calendar`, `clipboard`, `folder`, and `package`. Missing or unknown keys use the generic Boxes icon. To add an icon, add a named Lucide import and a key in the static map in `apps/web/src/lib/dashboard-navigation.ts`. Later resource generations preserve existing registry entries and append new resources with the generic icon.
 
 Previously generated resources are left as generated. The CLI does not retrofit their UI, and it does not update existing application templates when installed. Customized web projects must pass preflight for routes, shared contracts, auth and API providers, UI primitives, and recognizable navigation anchors.
 

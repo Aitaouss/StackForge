@@ -101,7 +101,7 @@ for (const preset of ['dashboard', 'minimal']) {
       'components/resources/products/resource-form.tsx',
       'hooks/use-products.ts',
       'services/products.service.ts',
-      'components/dashboard-header.tsx',
+      'lib/resource-navigation.json',
     ]) assert.ok(preview.stdout.includes(destination), destination);
     assert.ok(preview.stdout.includes('MODIFY  stackforge.json'));
     assert.equal(preview.stdout.includes('CREATE  apps/web/src/components/ui/table.tsx'), preset === 'minimal');
@@ -131,12 +131,10 @@ for (const preset of ['dashboard', 'minimal']) {
     await rejectsWithoutWriting(root, /contracts already export/, { args });
     await fs.writeFile(index, originalIndex);
 
-    const nav = path.join(root, 'apps/web/src/components/dashboard-header.tsx');
-    const header = await fs.readFile(nav, 'utf8');
-    await fs.writeFile(nav, header.replace('NAV.map(', 'getNavigation().map('));
+    const nav = path.join(root, 'apps/web/src/lib/resource-navigation.json');
+    await fs.writeJson(nav, { invalid: true });
     await rejectsWithoutWriting(root, /Cannot recognize dashboard navigation/, { args });
-    await fs.writeFile(nav, header.replace("{ href: '/dashboard', label: 'Overview' },",
-      "{ href: '/dashboard', label: 'Overview' },\n  { href: '/dashboard/products', label: 'Products' },"));
+    await fs.writeJson(nav, [{ href: '/dashboard/products', label: 'Products' }]);
     await rejectsWithoutWriting(root, /navigation already contains/, { args });
 
     const apiClient = path.join(root, 'apps/web/src/services/api.ts');

@@ -74,18 +74,29 @@ try {
     input: "INSERT INTO users (id, email, name, password) VALUES ('migration-fixture', 'preexisting@example.test', 'Preserved legacy user', 'preexisting-fixture-hash');",
   });
 
-  // Selectively take only the reviewed role-related files from the same-preset reference.
-  const files = [
+  // The legacy UI merge uses the published scaffold with the original header and dependencies.
+  const uiReference = path.join(base, 'legacy-ui-reference');
+  await fs.mkdir(uiReference);
+  await run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--registry=https://registry.npmjs.org/', 'create-stackforge-app@1.7.0'], uiReference);
+  await run('node', [path.join(uiReference, 'node_modules/create-stackforge-app/bin/create-stackforge-app.js'),
+    workspace, '-y', '--no-install', '--no-docker', '-p', 'dashboard', '-d', provider, '-c', uiReference], base);
+
+  const backendFiles = [
     'apps/api/src/auth/auth.service.ts', 'apps/api/src/auth/jwt.strategy.ts', 'apps/api/src/auth/roles.guard.ts',
     'apps/api/src/users/users.controller.ts', 'apps/api/src/users/users.module.ts', 'apps/api/scripts/create-admin.cjs',
     'apps/api/test/app.e2e-spec.ts', 'apps/api/prisma/migrations/20250320000000_user_roles/migration.sql',
-    'packages/contracts/src/auth.ts', 'apps/web/src/app/(dashboard)/dashboard/page.tsx',
-    'apps/web/src/app/(dashboard)/dashboard/users/page.tsx', 'apps/web/src/components/dashboard-header.tsx',
-    'apps/web/src/hooks/use-users.ts', 'apps/web/src/lib/query-keys.ts',
+    'packages/contracts/src/auth.ts',
   ];
-  for (const file of files) {
-    await fs.mkdir(path.dirname(path.join(app, file)), { recursive: true });
-    await fs.copyFile(path.join(reference, file), path.join(app, file));
+  const legacyUiFiles = [
+    'apps/web/src/app/(dashboard)/dashboard/page.tsx', 'apps/web/src/app/(dashboard)/dashboard/users/page.tsx',
+    'apps/web/src/components/dashboard-header.tsx', 'apps/web/src/hooks/use-users.ts', 'apps/web/src/lib/query-keys.ts',
+  ];
+  for (const [source, files] of [[reference, backendFiles], [path.join(uiReference, workspace), legacyUiFiles]]) {
+    for (const file of files) {
+      await fs.mkdir(path.dirname(path.join(app, file)), { recursive: true });
+      await fs.copyFile(path.join(source, file), path.join(app, file));
+    }
   }
   const schemaPath = path.join(api, 'prisma/schema.prisma');
   const schema = await fs.readFile(schemaPath, 'utf8');

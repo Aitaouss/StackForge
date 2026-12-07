@@ -18,7 +18,7 @@ type ContentProps = React.ComponentPropsWithoutRef<typeof Primitive.Content>;
 
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof Primitive.Content>,
-  ContentProps & { placement?: 'center' | 'right' }
+  ContentProps & { placement?: 'center' | 'right' | 'left' }
 >(({ placement = 'center', className, children, ...props }, ref) => (
   <Primitive.Portal>
     <Primitive.Overlay className={overlayClass} />
@@ -27,9 +27,11 @@ export const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         panelClass,
-        placement === 'right'
-          ? 'inset-y-0 right-0 h-dvh w-full max-w-md content-start'
-          : centeredPanelClass,
+        placement === 'center'
+          ? centeredPanelClass
+          : 'inset-y-0 h-dvh w-full max-w-md content-start',
+        placement === 'right' && 'right-0',
+        placement === 'left' && 'left-0',
         className,
       )}
     >

@@ -1,28 +1,82 @@
 'use client';
 
-import { useAuth } from '@/contexts/auth-context';
+import Link from 'next/link';
+import { ArrowRight, Boxes } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { RoleBadge } from '@/components/ui/role-badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/state';
+import { useAuth } from '@/contexts/auth-context';
+import { administration, workspaceResources, type DashboardLink } from '@/lib/dashboard-navigation';
+
+function Shortcuts({ links }: { links: DashboardLink[] }) {
+  return (
+    <ul className="divide-y">
+      {links.map(({ href, label, icon: Icon }) => (
+        <li key={href} className="border-border">
+          <Link href={href} className="flex min-h-12 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-muted hover:text-accent-text">
+            <Icon aria-hidden className="h-4 w-4 shrink-0 text-accent-text" />
+            <span className="min-w-0 flex-1 break-words">{label}</span>
+            <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your account and access your workspace resources.
-        </p>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
+      <header className="border-b pb-6">
+        <h1 className="[overflow-wrap:anywhere] text-3xl font-semibold tracking-tight sm:text-4xl">
+          {user ? `Welcome back, ${user.name.trim().split(/\s+/)[0]}` : 'Workspace overview'}
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Access your workspace resources and account details.</p>
+      </header>
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="resources-heading" className="min-w-0">
+          <Card className="shadow-none">
+            <CardHeader className="flex-row items-center gap-2 space-y-0 border-b p-4">
+              <Boxes aria-hidden className="h-4 w-4 text-accent-text" />
+              <h2 id="resources-heading" className="text-sm font-semibold">Resources</h2>
+            </CardHeader>
+            <CardContent className="p-3">
+              {workspaceResources.length ? <Shortcuts links={workspaceResources} /> : (
+                <EmptyState title="No resources yet" description="Resources generated with the UI option will appear here." />
+              )}
+            </CardContent>
+          </Card>
+        </section>
+        <div className="min-w-0 space-y-4">
+          <Card className="shadow-none">
+            <CardHeader className="border-b p-4"><h2 className="text-sm font-semibold">Your account</h2></CardHeader>
+            <CardContent className="p-4">
+              {isLoading ? <div role="status" aria-label="Loading account"><Skeleton className="h-16" /></div> : user ? (
+                <dl className="space-y-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                    <dt className="text-muted-foreground">Name</dt><dd className="min-w-0 break-words font-medium">{user.name}</dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                    <dt className="text-muted-foreground">Email</dt><dd className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs">{user.email}</dd>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Role</dt><dd><RoleBadge role={user.role} /></dd>
+                  </div>
+                </dl>
+              ) : <p className="text-sm text-muted-foreground">Account details are unavailable.</p>}
+            </CardContent>
+          </Card>
+          {user?.role === 'ADMIN' && administration.length > 0 && (
+            <Card className="shadow-none">
+              <CardHeader className="border-b p-4"><CardTitle className="text-sm">Administration</CardTitle></CardHeader>
+              <CardContent className="p-3"><Shortcuts links={administration} /></CardContent>
+            </Card>
+          )}
+        </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Signed in as</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="font-medium">{user?.name ?? '—'}</p>
-          <p className="text-sm text-muted-foreground">{user?.email ?? '—'}</p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

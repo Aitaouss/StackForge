@@ -50,3 +50,32 @@ export function patchNavigation(header: string, href: string, label: string): st
   }
   return result;
 }
+
+export function registerResourceNavigation(source: string, href: string, label: string): string {
+  let entries: unknown;
+  try {
+    entries = JSON.parse(source);
+  } catch {
+    throw new Error('Cannot recognize dashboard navigation registry. Expected a JSON array.');
+  }
+  if (!Array.isArray(entries)) {
+    throw new Error('Cannot recognize dashboard navigation registry. Expected a JSON array.');
+  }
+  const invalidIndex = entries.findIndex((entry) =>
+    !entry || typeof entry.href !== 'string' || !/^\/dashboard\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.href) ||
+    typeof entry.label !== 'string' || !entry.label.trim() ||
+    (entry.icon !== undefined && (typeof entry.icon !== 'string' || !entry.icon.trim()))
+  );
+  if (invalidIndex !== -1) {
+    throw new Error(`Cannot recognize dashboard navigation registry entry ${invalidIndex + 1}. Expected a dashboard path, non-empty label, and optional icon key.`);
+  }
+
+  const links = new Set([href]);
+  for (const entry of entries) {
+    if (links.has(entry.href)) {
+      throw new Error(`Dashboard navigation already contains ${entry.href}. Remove the duplicate route before retrying.`);
+    }
+    links.add(entry.href);
+  }
+  return JSON.stringify([...entries, { href, label }], null, 2) + '\n';
+}

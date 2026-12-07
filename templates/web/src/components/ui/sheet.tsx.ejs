@@ -15,6 +15,6 @@ export {
 
 export const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogContent>,
-  Omit<React.ComponentPropsWithoutRef<typeof DialogContent>, 'placement'>
->((props, ref) => <DialogContent {...props} ref={ref} placement="right" />);
+  Omit<React.ComponentPropsWithoutRef<typeof DialogContent>, 'placement'> & { side?: 'left' | 'right' }
+>(({ side = 'right', ...props }, ref) => <DialogContent {...props} ref={ref} placement={side} />);
 SheetContent.displayName = 'SheetContent';

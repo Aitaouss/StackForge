@@ -1,0 +1,50 @@
+import { Boxes, CalendarDays, ClipboardList, Folder, LayoutDashboard, Package, type LucideIcon } from 'lucide-react';
+<% if (includeUserAdmin) { -%>
+import { Users } from 'lucide-react';
+<% } -%>
+<% if (includeProfilePages) { -%>
+import { Settings, UserRound } from 'lucide-react';
+<% } -%>
+
+import resources from './resource-navigation.json';
+
+export interface DashboardLink {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+export const overview = { href: '/dashboard', label: 'Overview', icon: LayoutDashboard };
+// Add named Lucide imports and keys here to extend the registry's icon choices.
+const resourceIcons = new Map<string, LucideIcon>([
+  ['boxes', Boxes],
+  ['calendar', CalendarDays],
+  ['clipboard', ClipboardList],
+  ['folder', Folder],
+  ['package', Package],
+]);
+
+export const workspaceResources: DashboardLink[] = resources.map(
+  ({ href, label, icon }: { href: string; label: string; icon?: string }) => ({
+    href, label, icon: resourceIcons.get(icon ?? '') ?? Boxes,
+  }),
+);
+export const administration: DashboardLink[] = [
+<% if (includeUserAdmin) { -%>
+  { href: '/dashboard/users', label: 'Users', icon: Users },
+<% } -%>
+];
+export const accountLinks: DashboardLink[] = [
+<% if (includeProfilePages) { -%>
+  { href: '/dashboard/profile', label: 'Profile', icon: UserRound },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+<% } -%>
+];
+
+export function dashboardNavigation(role?: 'ADMIN' | 'USER') {
+  return [
+    { label: 'Workspace', items: [overview, ...workspaceResources] },
+    { label: 'Administration', items: role === 'ADMIN' ? administration : [] },
+    { label: 'Account', items: accountLinks },
+  ];
+}

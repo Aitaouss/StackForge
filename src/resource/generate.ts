@@ -167,7 +167,7 @@ export async function planResourceGeneration(options: RunGenerateResourceOptions
   };
   const reads = [{ path: packagePath, hash: hash(packageBytes) }];
   const changes = backendChanges(context, reads);
-  const frontend = web ? await frontendChanges(projectRoot, web.src, naming, fields, web.contractsName) : undefined;
+  const frontend = web ? await frontendChanges(projectRoot, web, naming, fields) : undefined;
   if (frontend) changes.push(...frontend);
   changes.push({
     path: 'stackforge.json',

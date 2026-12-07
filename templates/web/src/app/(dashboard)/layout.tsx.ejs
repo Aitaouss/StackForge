@@ -1,17 +1,8 @@
-import { branding } from '@/lib/branding';
 import type { Metadata } from 'next';
-import { DashboardHeader } from '@/components/dashboard-header';
+import { DashboardShell } from '@/components/dashboard-shell';
 
 export const metadata: Metadata = { robots: { index: false } };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <DashboardHeader />
-      <main className="flex-1">{children}</main>
-      <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
-        {branding.name} · Built with StackForge
-      </footer>
-    </div>
-  );
+  return <DashboardShell>{children}</DashboardShell>;
 }

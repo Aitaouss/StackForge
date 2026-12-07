@@ -131,8 +131,8 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
       output: path.join(webRoot, 'src', 'components', 'password-input.tsx'),
     },
     {
-      template: 'src/components/dashboard-header.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'dashboard-header.tsx'),
+      template: 'src/components/dashboard-shell.tsx.ejs',
+      output: path.join(webRoot, 'src', 'components', 'dashboard-shell.tsx'),
     },
     ...[
       'alert-dialog', 'avatar', 'badge', 'button', 'card', 'dialog', 'dropdown-menu',
@@ -142,6 +142,14 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
       template: `src/components/ui/${name}.tsx.ejs`,
       output: path.join(webRoot, 'src', 'components', 'ui', `${name}.tsx`),
     })),
+    {
+      template: 'src/lib/resource-navigation.json.ejs',
+      output: path.join(webRoot, 'src', 'lib', 'resource-navigation.json'),
+    },
+    {
+      template: 'src/lib/dashboard-navigation.ts.ejs',
+      output: path.join(webRoot, 'src', 'lib', 'dashboard-navigation.ts'),
+    },
     {
       template: 'src/lib/branding.ts.ejs',
       output: path.join(webRoot, 'src', 'lib', 'branding.ts'),

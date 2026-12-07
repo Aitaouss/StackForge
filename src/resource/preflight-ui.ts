@@ -1,7 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import type { StackforgeManifestV2 } from '../manifest.js';
-import { patchNavigation } from './navigation.js';
+import { patchNavigation, registerResourceNavigation } from './navigation.js';
 import { inspectPath, pathParts } from './paths.js';
 import { getTemplatePath } from '../utils/file.js';
 
@@ -14,7 +14,6 @@ const requiredFiles = [
   'components/providers.tsx',
   'components/query-provider.tsx',
   'contexts/auth-context.tsx',
-  'components/dashboard-header.tsx',
   'components/ui/button.tsx',
   'components/ui/card.tsx',
   'components/ui/input.tsx',
@@ -108,7 +107,6 @@ export async function preflightResourceUi(
 
   const anchors = [
     ['app/layout.tsx', ['<Providers>']],
-    ['app/(dashboard)/layout.tsx', ['<DashboardHeader']],
     ['proxy.ts', ['/dashboard/:path*']],
     ['services/api.ts', ['axios.create(', 'Authorization', 'export default api']],
     ['components/providers.tsx', ['<QueryProvider>', '<AuthProvider>', '<Toaster']],
@@ -145,8 +143,19 @@ export async function preflightResourceUi(
   const exportPath = new RegExp(`\\bfrom\\s*['"]\\./${plural}(?:\\.[cm]?[jt]s)?['"]`);
   if (exportPath.test(exports)) fail(`Shared contracts already export from ./${plural}.`);
 
-  const header = await fs.readFile(path.join(src, 'components/dashboard-header.tsx'), 'utf8');
-  patchNavigation(header, `/dashboard/${plural}`, plural);
+  const layout = await fs.readFile(path.join(src, 'app/(dashboard)/layout.tsx'), 'utf8');
+  const usesRegistry = layout.includes('<DashboardShell');
+  if (!usesRegistry && !layout.includes('<DashboardHeader')) {
+    fail('Cannot recognize the scaffold integration in app/(dashboard)/layout.tsx.');
+  }
+  if (usesRegistry) {
+    await requirePath(src, path.join(src, 'components/dashboard-shell.tsx'));
+    await requirePath(src, path.join(src, 'lib/dashboard-navigation.ts'));
+  }
+  const navigationFile = usesRegistry ? 'lib/resource-navigation.json' : 'components/dashboard-header.tsx';
+  const navigation = await requirePath(src, path.join(src, navigationFile));
+  const updateNavigation = usesRegistry ? registerResourceNavigation : patchNavigation;
+  updateNavigation(await fs.readFile(navigation, 'utf8'), `/dashboard/${plural}`, plural);
   await assertRouteAvailable(await requirePath(src, path.join(src, 'app'), true), ['dashboard', plural]);
-  return { src: path.relative(root, src).split(path.sep).join('/'), contractsName };
+  return { src: path.relative(root, src).split(path.sep).join('/'), contractsName, navigationFile, updateNavigation };
 }
