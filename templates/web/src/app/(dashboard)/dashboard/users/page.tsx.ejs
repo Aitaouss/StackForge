@@ -1,7 +1,7 @@
 'use client';
 
 import { isAxiosError } from 'axios';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUpDown, MoreHorizontal, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/auth-context';
@@ -10,7 +10,9 @@ import { useDeleteUserMutation } from '@/hooks/use-user-mutations';
 import { UserAdminPanel } from '@/components/user-admin-panel';
 import type { User } from '@/services/users.service';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { ConfirmationDialog } from '@/components/ui/alert-dialog';
+import { PageHeading } from '@/components/ui/page-heading';
+import { EmptyState, ErrorState } from '@/components/ui/state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -74,22 +76,18 @@ export default function UsersPage() {
 
 function UserManagement({ currentUserId }: { currentUserId: string }) {
   const deleteUser = useDeleteUserMutation();
+  const [deleteTarget, setDeleteTarget] = useState<User>();
   const [panel, setPanel] = useState<PanelState>({ mode: 'closed' });
   const {
     data: users = [],
     isLoading: loading,
     error,
+    refetch,
   } = useUsersQuery(currentUserId);
   const forbidden = isAxiosError(error) && error.response?.status === 403;
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortAsc, setSortAsc] = useState(false);
-
-  useEffect(() => {
-    if (error && !forbidden) {
-      toast.error('Failed to load users');
-    }
-  }, [error, forbidden]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -122,12 +120,32 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">User management</h1>
-        <p className="text-sm text-muted-foreground">
-          Monitor workspace activity and manage team members.
-        </p>
-      </div>
+      <PageHeading title="User management" description="Manage workspace users." />
+
+      <ConfirmationDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(undefined);
+        }}
+        title={`Delete ${deleteTarget?.name ?? 'user'}?`}
+        description="This action cannot be undone."
+        confirmLabel="Delete user"
+        pendingLabel="Deleting user…"
+        pending={deleteUser.isPending}
+        error={deleteUser.isError ? 'Could not delete this user. Try again.' : undefined}
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) {
+            deleteUser.mutate(deleteTarget.id, {
+              onSuccess: () => setDeleteTarget(undefined),
+            });
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById('user-search')?.focus();
+        }}
+      />
 
       <div className="grid gap-4 sm:max-w-xs">
         {loading ? (
@@ -136,7 +154,7 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-              <Users className="h-4 w-4 text-emerald-400" />
+              <Users className="h-4 w-4 text-primary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{totalUsers}</div>
@@ -174,6 +192,8 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
           <div className="relative min-w-[200px] sm:w-64">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              id="user-search"
+              aria-label="Search users"
               placeholder="Search users..."
               className="pl-9"
               value={query}
@@ -184,16 +204,21 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="space-y-3">
+            <div className="space-y-3" role="status" aria-label="Loading users">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-14 w-full" />
               ))}
             </div>
+          ) : error ? (
+            <ErrorState
+              title="Could not load users"
+              action={<Button variant="outline" onClick={() => void refetch()}>Retry</Button>}
+            />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Member</TableHead>
+                  <TableHead>Name</TableHead>
                   <TableHead>
                     <button
                       type="button"
@@ -204,7 +229,6 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
                       <ArrowUpDown className="h-3.5 w-3.5" />
                     </button>
                   </TableHead>
-                  <TableHead>Status</TableHead>
                   <TableHead>
                     <button
                       type="button"
@@ -221,8 +245,8 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                      No users match your search.
+                    <TableCell colSpan={4}>
+                      <EmptyState title={query.trim() ? 'No users match your search' : 'No users yet'} />
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -231,23 +255,17 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9">
-                            <AvatarFallback className="bg-emerald-500/10 text-emerald-400">
+                            <AvatarFallback className="bg-primary/10 text-primary">
                               {initials(user.name)}
                             </AvatarFallback>
                           </Avatar>
                           <div>
                             <p className="font-medium">{user.name}</p>
-                            <Badge variant="secondary" className="mt-0.5">
-                              Member
-                            </Badge>
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">
                         {user.email}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="success">Active</Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {new Date(user.createdAt).toLocaleDateString()}
@@ -266,9 +284,13 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
                               Edit
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              onClick={() => {
-                                navigator.clipboard.writeText(user.email);
-                                toast.success('Email copied');
+                              onSelect={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(user.email);
+                                  toast.success('Email copied');
+                                } catch {
+                                  toast.error('Could not copy email');
+                                }
                               }}
                             >
                               Copy email
@@ -277,13 +299,8 @@ function UserManagement({ currentUserId }: { currentUserId: string }) {
                               className="text-destructive focus:text-destructive"
                               disabled={currentUserId === user.id || deleteUser.isPending}
                               onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Delete ${user.name}? This cannot be undone.`,
-                                  )
-                                ) {
-                                  deleteUser.mutate(user.id);
-                                }
+                                deleteUser.reset();
+                                setDeleteTarget(user);
                               }}
                             >
                               Delete

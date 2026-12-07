@@ -34,7 +34,7 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
     { template: 'next-env.d.ts.ejs', output: path.join(webRoot, 'next-env.d.ts') },
     { template: 'eslint.config.mjs.ejs', output: path.join(webRoot, 'eslint.config.mjs') },
     { template: 'tailwind.config.ts.ejs', output: path.join(webRoot, 'tailwind.config.ts') },
-    { template: 'postcss.config.ts.ejs', output: path.join(webRoot, 'postcss.config.ts') },
+    { template: 'postcss.config.mjs.ejs', output: path.join(webRoot, 'postcss.config.mjs') },
     { template: 'components.json.ejs', output: path.join(webRoot, 'components.json') },
     { template: '.env.local.ejs', output: path.join(webRoot, '.env.local') },
     { template: '.env.local.example.ejs', output: path.join(webRoot, '.env.local.example') },
@@ -134,41 +134,17 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
       template: 'src/components/dashboard-header.tsx.ejs',
       output: path.join(webRoot, 'src', 'components', 'dashboard-header.tsx'),
     },
+    ...[
+      'alert-dialog', 'avatar', 'badge', 'button', 'card', 'dialog', 'dropdown-menu',
+      'form-field', 'input', 'label', 'loading-button', 'page-heading', 'role-badge',
+      'separator', 'sheet', 'skeleton', 'sonner', 'state', 'textarea', 'tooltip',
+    ].map((name) => ({
+      template: `src/components/ui/${name}.tsx.ejs`,
+      output: path.join(webRoot, 'src', 'components', 'ui', `${name}.tsx`),
+    })),
     {
-      template: 'src/components/ui/button.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'button.tsx'),
-    },
-    {
-      template: 'src/components/ui/card.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'card.tsx'),
-    },
-    {
-      template: 'src/components/ui/input.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'input.tsx'),
-    },
-    {
-      template: 'src/components/ui/label.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'label.tsx'),
-    },
-    {
-      template: 'src/components/ui/avatar.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'avatar.tsx'),
-    },
-    {
-      template: 'src/components/ui/badge.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'badge.tsx'),
-    },
-    {
-      template: 'src/components/ui/dropdown-menu.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'dropdown-menu.tsx'),
-    },
-    {
-      template: 'src/components/ui/separator.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'separator.tsx'),
-    },
-    {
-      template: 'src/components/ui/sonner.tsx.ejs',
-      output: path.join(webRoot, 'src', 'components', 'ui', 'sonner.tsx'),
+      template: 'src/lib/branding.ts.ejs',
+      output: path.join(webRoot, 'src', 'lib', 'branding.ts'),
     },
     {
       template: 'src/services/api.ts.ejs',
@@ -201,10 +177,6 @@ export async function generateWeb(config: ProjectConfig): Promise<void> {
       {
         template: 'src/components/user-admin-panel.tsx.ejs',
         output: path.join(webRoot, 'src', 'components', 'user-admin-panel.tsx'),
-      },
-      {
-        template: 'src/components/ui/skeleton.tsx.ejs',
-        output: path.join(webRoot, 'src', 'components', 'ui', 'skeleton.tsx'),
       },
       {
         template: 'src/components/ui/table.tsx.ejs',

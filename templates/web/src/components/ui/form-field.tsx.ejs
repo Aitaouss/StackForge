@@ -1,0 +1,46 @@
+'use client';
+
+import * as React from 'react';
+import { Label } from './label';
+
+type FieldControlProps = {
+  id: string;
+  required?: boolean;
+  'aria-invalid'?: true;
+  'aria-describedby'?: string;
+};
+
+interface FormFieldProps {
+  id?: string;
+  label: string;
+  required?: boolean;
+  description?: React.ReactNode;
+  error?: string;
+  children: (control: FieldControlProps) => React.ReactNode;
+}
+
+export function FormField({ id, label, required, description, error, children }: FormFieldProps) {
+  const generatedId = React.useId();
+  const fieldId = id ?? generatedId;
+  const descriptionId = description ? `${fieldId}-description` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={fieldId}>
+        {label}
+        {required && <span aria-hidden className="ml-1 text-destructive">*</span>}
+      </Label>
+      {children({
+        id: fieldId,
+        required,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': [descriptionId, errorId].filter(Boolean).join(' ') || undefined,
+      })}
+      {description && <p id={descriptionId} className="text-sm text-muted-foreground">{description}</p>}
+      <div aria-live="polite" className="!mt-0">
+        {error && <p id={errorId} className="mt-2 text-sm text-error-foreground">{error}</p>}
+      </div>
+    </div>
+  );
+}

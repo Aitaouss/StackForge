@@ -54,7 +54,7 @@ export function UserAdminPanel({ mode, user, onClose }: Props) {
   };
 
   return (
-    <Card className="border-emerald-500/20">
+    <Card className="border-primary/20">
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle>{mode === 'create' ? 'Add user' : 'Edit user'}</CardTitle>
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { branding } from '@/lib/branding';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -14,7 +15,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { RoleBadge } from '@/components/ui/role-badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -52,15 +53,12 @@ export function DashboardHeader() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-400">
-              <%= projectName.charAt(0).toUpperCase() %>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-sm font-bold text-primary">
+              {branding.mark}
             </span>
-            <span className="hidden font-semibold sm:inline"><%= projectName %></span>
+            <span className="hidden font-semibold sm:inline">{branding.name}</span>
           </Link>
           <Separator orientation="vertical" className="hidden h-6 sm:block" />
-          <Badge variant="secondary" className="hidden sm:inline-flex">
-            Production
-          </Badge>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Dashboard">
             {NAV.map((item) => (
               <Link
@@ -98,9 +96,9 @@ export function DashboardHeader() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0">
+              <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0" aria-label="Account menu">
                 <Avatar className="h-9 w-9">
-                  <AvatarFallback className="bg-emerald-500/15 text-emerald-400">
+                  <AvatarFallback className="bg-primary/15 text-primary">
                     {user ? initials(user.name) : '??'}
                   </AvatarFallback>
                 </Avatar>
@@ -111,6 +109,7 @@ export function DashboardHeader() {
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium">{user?.name ?? 'Account'}</p>
                   <p className="text-xs text-muted-foreground">{user?.email}</p>
+                  {user && <div><RoleBadge role={user.role} /></div>}
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

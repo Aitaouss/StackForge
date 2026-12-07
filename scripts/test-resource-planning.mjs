@@ -82,10 +82,10 @@ test("navigation preserves customized entries, unrelated edits, and sequential a
   const stock = await fs.readFile(path.join(cwd, headerPath), "utf8");
   const custom = stock.replace("label: 'Overview'", "label: 'Custom overview'")
     .replace("] as const;", "  { href: '/dashboard/reports', label: 'Reports' },\n] as const;")
-    .replace("Production", "Custom badge");
+    .replace("Account menu", "Custom account menu");
   const first = patchNavigation(custom, "/dashboard/products", "Products");
   const second = patchNavigation(first, "/dashboard/orders", "Orders");
-  for (const value of ["Custom overview", "Custom badge", "Reports", "Products", "Orders"]) {
+  for (const value of ["Custom overview", "Custom account menu", "Reports", "Products", "Orders"]) {
     assert.ok(second.includes(value));
   }
   assert.equal(second.match(/NAV\.filter/g).length, 1);

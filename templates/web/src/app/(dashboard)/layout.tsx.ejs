@@ -1,3 +1,4 @@
+import { branding } from '@/lib/branding';
 import type { Metadata } from 'next';
 import { DashboardHeader } from '@/components/dashboard-header';
 
@@ -9,7 +10,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <DashboardHeader />
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
-        <%= projectName %> · Built with StackForge
+        {branding.name} · Built with StackForge
       </footer>
     </div>
   );

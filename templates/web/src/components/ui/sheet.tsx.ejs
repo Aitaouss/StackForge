@@ -1,0 +1,20 @@
+'use client';
+
+import * as React from 'react';
+import { DialogContent } from './dialog';
+
+export {
+  Dialog as Sheet,
+  DialogTrigger as SheetTrigger,
+  DialogClose as SheetClose,
+  DialogHeader as SheetHeader,
+  DialogFooter as SheetFooter,
+  DialogTitle as SheetTitle,
+  DialogDescription as SheetDescription,
+} from './dialog';
+
+export const SheetContent = React.forwardRef<
+  React.ElementRef<typeof DialogContent>,
+  Omit<React.ComponentPropsWithoutRef<typeof DialogContent>, 'placement'>
+>((props, ref) => <DialogContent {...props} ref={ref} placement="right" />);
+SheetContent.displayName = 'SheetContent';

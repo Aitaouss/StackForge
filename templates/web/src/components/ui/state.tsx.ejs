@@ -1,0 +1,31 @@
+import type { ReactNode } from 'react';
+import { CircleAlert, Inbox } from 'lucide-react';
+
+interface StateProps {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}
+
+function State({ title, description, action, error = false }: StateProps & { error?: boolean }) {
+  const Icon = error ? CircleAlert : Inbox;
+
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-lg border bg-card px-4 py-8 text-center text-card-foreground">
+      <div role={error ? 'alert' : undefined} className="space-y-2">
+        <Icon aria-hidden className={`mx-auto h-5 w-5 ${error ? 'text-error-foreground' : 'text-muted-foreground'}`} />
+        <p className="font-medium">{title}</p>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function EmptyState(props: StateProps) {
+  return <State {...props} />;
+}
+
+export function ErrorState(props: StateProps) {
+  return <State {...props} error />;
+}

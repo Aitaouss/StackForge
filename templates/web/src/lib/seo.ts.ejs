@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 
-export const siteName = <%- JSON.stringify(projectName) %>;
-export const siteDescription = <%- JSON.stringify(projectDescription) %>;
+import { branding } from '@/lib/branding';
+
+export const siteName = branding.name;
+export const siteDescription = branding.description;
 export const publicPaths = ['/'];
 
 const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();

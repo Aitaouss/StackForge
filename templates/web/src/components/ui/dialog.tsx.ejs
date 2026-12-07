@@ -1,0 +1,75 @@
+'use client';
+
+import * as React from 'react';
+import * as Primitive from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from './button';
+
+export const Dialog = Primitive.Root;
+export const DialogTrigger = Primitive.Trigger;
+export const DialogClose = Primitive.Close;
+
+export const overlayClass = 'fixed inset-0 z-50 bg-zinc-950/60 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0';
+export const panelClass = 'fixed z-50 grid gap-4 overflow-y-auto overscroll-contain border bg-popover p-5 text-popover-foreground shadow-lg sm:p-6';
+export const centeredPanelClass = 'left-1/2 top-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg';
+
+type ContentProps = React.ComponentPropsWithoutRef<typeof Primitive.Content>;
+
+export const DialogContent = React.forwardRef<
+  React.ElementRef<typeof Primitive.Content>,
+  ContentProps & { placement?: 'center' | 'right' }
+>(({ placement = 'center', className, children, ...props }, ref) => (
+  <Primitive.Portal>
+    <Primitive.Overlay className={overlayClass} />
+    <Primitive.Content
+      {...props}
+      ref={ref}
+      className={cn(
+        panelClass,
+        placement === 'right'
+          ? 'inset-y-0 right-0 h-dvh w-full max-w-md content-start'
+          : centeredPanelClass,
+        className,
+      )}
+    >
+      {children}
+      <DialogClose asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="absolute right-2 top-2"
+          aria-label="Close"
+        >
+          <X aria-hidden className="h-4 w-4" />
+        </Button>
+      </DialogClose>
+    </Primitive.Content>
+  </Primitive.Portal>
+));
+DialogContent.displayName = 'DialogContent';
+
+export function DialogHeader({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+  return <div className={cn('space-y-1 pr-8', className)} {...props} />;
+}
+
+export function DialogFooter({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+  return <div className={cn('flex flex-wrap justify-end gap-2', className)} {...props} />;
+}
+
+export const DialogTitle = React.forwardRef<
+  React.ElementRef<typeof Primitive.Title>,
+  React.ComponentPropsWithoutRef<typeof Primitive.Title>
+>(({ className, ...props }, ref) => (
+  <Primitive.Title ref={ref} className={cn('text-lg font-semibold tracking-tight', className)} {...props} />
+));
+DialogTitle.displayName = 'DialogTitle';
+
+export const DialogDescription = React.forwardRef<
+  React.ElementRef<typeof Primitive.Description>,
+  React.ComponentPropsWithoutRef<typeof Primitive.Description>
+>(({ className, ...props }, ref) => (
+  <Primitive.Description ref={ref} className={cn('text-sm text-muted-foreground', className)} {...props} />
+));
+DialogDescription.displayName = 'DialogDescription';

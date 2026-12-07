@@ -1,0 +1,18 @@
+import * as React from 'react';
+import { Loader2 } from 'lucide-react';
+import { Button, type ButtonProps } from './button';
+
+export interface LoadingButtonProps extends Omit<ButtonProps, 'asChild'> {
+  pending?: boolean;
+  pendingLabel: string;
+}
+
+export const LoadingButton = React.forwardRef<HTMLButtonElement, LoadingButtonProps>(
+  ({ pending = false, pendingLabel, disabled, children, ...props }, ref) => (
+    <Button {...props} ref={ref} disabled={disabled || pending} aria-busy={pending}>
+      {pending && <Loader2 aria-hidden className="mr-2 h-4 w-4 motion-safe:animate-spin" />}
+      {pending ? pendingLabel : children}
+    </Button>
+  ),
+);
+LoadingButton.displayName = 'LoadingButton';
